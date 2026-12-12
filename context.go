@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 // Transport identifies how an operation was entered.
@@ -25,6 +26,77 @@ type Context struct {
 	fields    *[]field
 	operation string
 	remote    *remoteInfo
+	values    *requestValues
+}
+
+// A native chain shares one store. Keep the first entry inline so that
+// passing a single identity or verification result needs no map.
+type requestValues struct {
+	mu       sync.Mutex
+	hasFirst bool
+	key      string
+	value    any
+	extra    map[string]any
+}
+
+type valuesKey struct{}
+
+func (c Context) sharedValues() *requestValues {
+	if c.values != nil || c.Context == nil {
+		return c.values
+	}
+	// A standard HTTP layer may have derived a new request context.
+	v, _ := c.Context.Value(valuesKey{}).(*requestValues)
+	return v
+}
+
+func (c *Context) initValues() {
+	c.values = c.sharedValues()
+	if c.values == nil {
+		c.values = new(requestValues)
+	}
+}
+
+// Set stores a request-local value for downstream handlers and middleware.
+// These names are independent of keys passed to context.WithValue.
+// Native chains share storage from the start. In a standalone handler,
+// call Set before copying the context or sharing it with other goroutines.
+func (c *Context) Set(key string, value any) {
+	if c.values == nil {
+		c.initValues()
+	}
+	v := c.values
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.hasFirst || key == v.key {
+		v.hasFirst, v.key, v.value = true, key, value
+		return
+	}
+	if v.extra == nil {
+		v.extra = make(map[string]any)
+	}
+	v.extra[key] = value
+}
+
+// Get returns a request-local value, or nil if the key is absent.
+func (c Context) Get(key string) any {
+	value, _ := c.Lookup(key)
+	return value
+}
+
+// Lookup distinguishes an explicitly stored nil from a missing value.
+func (c Context) Lookup(key string) (any, bool) {
+	v := c.sharedValues()
+	if v == nil {
+		return nil, false
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.hasFirst && key == v.key {
+		return v.value, true
+	}
+	value, ok := v.extra[key]
+	return value, ok
 }
 
 // Keep non-HTTP metadata off the hot path of ordinary web endpoints.
@@ -40,8 +112,13 @@ type metadataKey struct{}
 
 // Value preserves request metadata through standard context derivation.
 func (c Context) Value(key any) any {
-	if _, ok := key.(metadataKey); ok {
+	switch key.(type) {
+	case metadataKey:
 		return c
+	case valuesKey:
+		if c.values != nil {
+			return c.values
+		}
 	}
 	return c.Context.Value(key)
 }

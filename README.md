@@ -3,7 +3,7 @@
 一份 Go 业务操作，可以在进程内直接调用，也可以按需发布为 HTTP 接口或 MCP 工具。
 
 ```go
-hello := flux.Define("greet", "Greet someone by name", greet).Check(validate)
+hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
 
 tools := mcpflux.New("hello", "0.1.0")
 mcpflux.Publish(tools, hello)
@@ -40,7 +40,7 @@ go run ./examples/agent -name Ada
 
 ## 定义操作
 
-业务代码接收标准 context 和具体输入类型，返回结果和错误。输入校验写在操作上，所有入口共享。下面是开头示例所用的函数。
+业务代码接收 `flux.Context` 和具体输入类型，返回结果和错误。输入校验写在操作上，所有入口共享。下面是开头示例所用的函数。
 
 ```go
 type input struct {
@@ -51,31 +51,30 @@ type output struct {
     Message string `json:"message"`
 }
 
-func validate(_ context.Context, in input) error {
+func validate(_ flux.Context, in input) error {
     if strings.TrimSpace(in.Name) == "" {
         return flux.InvalidInput("name is required")
     }
     return nil
 }
 
-func greet(_ context.Context, in input) (output, error) {
+func greet(_ flux.Context, in input) (output, error) {
     return output{Message: "Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
 }
 ```
 
-本地调用 `hello.Call(ctx, input{Name: "Ada"})` 无需启动网络服务。调用 `Check` 会返回一个带新规则的操作，原值保持不变。给操作绑定 HTTP 路径不会把它加入 MCP 工具列表，只有显式 `Publish` 的操作才会被该服务器公开。
+本地调用 `hello.Call(ctx, input{Name: "Ada"})` 无需启动网络服务。调用 `CheckContext` 会返回一个带新规则的操作，原值保持不变。给操作绑定 HTTP 路径不会把它加入 MCP 工具列表，只有显式 `Publish` 的操作才会被该服务器公开。
 
 ## 请求上下文
 
-普通路由直接接收 `flux.Context`，它实现了 Go 的 `context.Context`。可以直接传给数据库、下游 HTTP 请求和 `context.WithTimeout`。早期使用的 `flux.Input` 保留为类型别名。
+原生中间件、普通路由、`DefineContext` 业务函数和 `CheckContext` 校验函数直接接收 `flux.Context`，它实现了 Go 的 `context.Context`。可以直接传给数据库、下游 HTTP 请求和 `context.WithTimeout`。早期使用的 `flux.Input` 保留为类型别名。
 
-业务函数与校验函数仍接收标准 `context.Context`，使用 `flux.FromContext(ctx)` 读取当前调用的信息。原生 `flux.HTTP` 处理器使用 `flux.FromContext(r.Context())`。示例中可以这样记录调用来源：
+已有的 `flux.Define` 和 `Check` 继续接受标准 `context.Context`，可用 `flux.FromContext(ctx)` 读取调用信息。`flux.HTTP` 处理器可用 `flux.FromContext(r.Context())`。使用原生接口时可以直接记录调用来源。
 
 ```go
-func greet(ctx context.Context, in input) (output, error) {
-    call := flux.FromContext(ctx)
-    slog.InfoContext(ctx, "greet", "transport", call.Transport(),
-        "operation", call.Operation(), "request_id", call.RequestID())
+func greet(ctx flux.Context, in input) (output, error) {
+    slog.InfoContext(ctx, "greet", "transport", ctx.Transport(),
+        "operation", ctx.Operation(), "request_id", ctx.RequestID())
     return output{Message: "Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
 }
 ```
@@ -85,28 +84,86 @@ func greet(ctx context.Context, in input) (output, error) {
 ## 组合 Web 服务
 
 ```go
-func user(ctx flux.Context) map[string]string {
-    return map[string]string{"id": ctx.Path("id")}
+func user(ctx flux.Context) flux.Reply {
+    return flux.JSON(http.StatusOK, map[string]string{"id": ctx.Path("id")})
+}
+
+func createUser(ctx flux.Context) flux.Reply {
+    var input struct { Name string `json:"name"` }
+    if err := ctx.Decode(&input); err != nil || input.Name == "" {
+        return flux.Text(http.StatusBadRequest, "name is required")
+    }
+    return flux.JSON(http.StatusCreated, input)
 }
 
 func web() http.Handler {
-    users := flux.ServeJSON("GET /users/{id}", user)
-    api := flux.Scope("/v1", users).Through(flux.Capacity(256))
+    api := flux.Scope("/v1",
+        flux.GET("/users/{id}", user),
+        flux.POST("/users", createUser),
+    ).Through(flux.Capacity(256), flux.MaxBody(1<<20))
     return flux.Around(flux.Compile(api), flux.AccessLog(nil), flux.Recover)
 }
 ```
 
-成功时总是返回 200 JSON 的端点可用 `ServeJSON` 复用输出缓冲区。需要动态状态码或响应头时，用 `Route` 返回完整的 `Reply`。流式响应和升级连接可用 `flux.HTTP` 直接接入标准库处理器。路由声明可以复用到多个前缀下，`Compile` 会在启动时检查冲突并生成只读的 `Service`。
+`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD` 和 `OPTIONS` 都只接收路径与处理函数。自定义方法和已有代码仍可使用 `flux.Route("PURGE /cache", purge)`。
+
+成功时固定返回 200 的 JSON 端点可用 `flux.ServeJSON("/users/{id}", lookup)` 直接返回数据，默认使用 GET，直接写出时复用输出缓冲区。需要动态状态码或响应头时，用 `flux.GET` 等方法返回完整的 `Reply`。流式响应和升级连接可用 `flux.HTTP` 直接接入标准库处理器。路由声明可以复用到多个前缀下，`Compile` 会在启动时检查冲突并生成只读的 `Service`。
 
 | 任务 | 入口 |
 | --- | --- |
-| 声明能力、校验和本地调用 | Define、Check、Call |
+| 声明能力、校验和本地调用 | DefineContext、CheckContext、Define、Check、Call |
 | 选择发布方式 | AcceptJSON、mcpflux.Publish、mcpflux.Streamable |
-| 组合路由与策略 | Route、ServeJSON、HTTP、Scope、Through、Compile、Around |
-| 获取请求数据 | Context、FromContext、Path、Query、Header、Decode |
+| 组合路由与策略 | GET、POST、Route、ServeJSON、HTTP、HTTPMethod、Scope、Through、Compile、Around |
+| 获取请求数据 | Context、FromContext、Path、Query、Header、Decode、Set、Get、Lookup |
 | 生成响应 | Empty、Text、JSON、XML、HTML、Bytes、Redirect |
 | 流式响应和静态资源 | Event、Files |
 | 运行与保护 | NewServer、Ready、Capacity、MaxBody、Recover、Observe、AccessLog |
+
+## 原生中间件
+
+`Through` 可以接收普通函数，既能挂到单条路由，也能挂到整个 `Scope`。下面的 `verifyToken` 由业务方提供，负责校验凭证并返回可信用户 ID 和校验结果。
+
+```go
+func Auth(ctx flux.Context, next flux.Next) flux.Reply {
+    id, ok := verifyToken(ctx.Header("Authorization"))
+    if !ok {
+        return flux.Empty(http.StatusUnauthorized)
+    }
+    ctx.Set("user_id", id)
+    return next(ctx)
+}
+
+func profile(ctx flux.Context) flux.Reply {
+    return flux.JSON(http.StatusOK, map[string]any{"id": ctx.Get("user_id")})
+}
+
+func app() http.Handler {
+    return flux.Compile(flux.GET("/profile", profile).Through(Auth))
+}
+```
+
+- `next(ctx)` 同步进入下一层，调用一次即可。直接返回 `Reply` 会跳过后续中间件和业务函数。外层作用域先执行，同一组中间件按声明顺序进入，返回时顺序相反。
+- `Set` 和 `Get` 在当前请求中共享数据。`Get` 找不到键时返回 nil。`value, ok := ctx.Lookup(key)` 可以区分键不存在和已存入 nil。标准库 `context.WithValue` 的键通过 `ctx.Value` 读取。
+- `Through(flux.MaxBody(1<<20), Auth)` 可以混用标准 HTTP 层与原生中间件。需要改写返回值时，将原生中间件放在标准 HTTP 层之后，使用 `reply := next(ctx)` 修改并返回。跨入标准 HTTP 层、`HTTP` 或 `Files` 后，下游直接写出响应，外层只能得到状态码。
+- `Through` 在注册时检查函数签名。现有单个 `flux.Layer` 可以直接传入。已有 `[]flux.Layer` 切片请将 `Through(layers...)` 改为 `Through(layers)`，也支持直接传入 `[]flux.Middleware`。`Around` 继续接收标准 HTTP 中间件，覆盖 404 和 405。
+
+## 回调验签中间件
+
+通过 `Through` 给单个路由或整个 `Scope` 添加中间件。以下示例从环境变量读取共享密钥，限制请求体为 1 MiB。导入路径为 `github.com/herlanai/omniflux/examples/signedhook`。
+
+```go
+verify := signedhook.Verify([]byte(os.Getenv("WEBHOOK_SECRET")), 1<<20)
+hooks := flux.Scope("/hooks",
+    flux.POST("/orders", onOrder),
+    flux.POST("/refunds", onRefund),
+).Through(verify)
+
+app := flux.Compile(hooks, flux.GET("/readyz", srv.Ready))
+```
+
+[验签示例](examples/signedhook/verify.go)采用自定义 HMAC-SHA256 协议，空密钥会在注册时触发 panic。发送端把 Unix 秒时间戳放入 `X-Timestamp`，将时间戳、HTTP 方法、含原始查询串的请求路径、原始请求体依次用单个换行符 `\n` 连接，计算 HMAC 后将十六进制结果放入 `X-Signature`。可运行 `go test -v ./examples/signedhook` 查看[签名及校验测试](examples/signedhook/verify_test.go)。
+
+验签放在读取或改写请求体的中间件之前。通过后，业务函数可用 `ctx.Get("signed_at")` 读取已验签的 Unix 秒时间戳（`int64`），并用 `ctx.Decode` 读取原始请求体。时间戳最早允许五分钟前，最晚允许未来 30 秒。时间窗口内仍可重复投递，涉及订单等副作用时应按已签名的事件 ID 做幂等处理，多副本使用共享存储。接入第三方回调时遵循对方签名规范。
 
 ## 结构化日志
 

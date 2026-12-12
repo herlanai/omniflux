@@ -27,7 +27,7 @@ func BenchmarkAccess(b *testing.B) {
 	}{
 		{"Discard", io.Discard}, {"DevNull", file}, {"Buffered", fluxlog.NewBuffer(file, 64<<10)},
 	} {
-		app := flux.Compile(flux.Route("GET /users/{id}", func(flux.Context) flux.Reply { return flux.Empty(204) }))
+		app := flux.Compile(flux.GET("/users/{id}", func(flux.Context) flux.Reply { return flux.Empty(204) }))
 		g := gin.New()
 		g.Use(gin.LoggerWithWriter(dest.out))
 		g.GET("/users/:id", func(c *gin.Context) { c.Status(204) })

@@ -30,9 +30,9 @@ func makeRouters(direct bool) []subject {
 	g := gin.New()
 	for i := 0; i < 100; i++ {
 		base := fmt.Sprintf("/v1/services/%d", i)
-		routes = append(routes, flux.Route("GET "+base, func(flux.Context) flux.Reply { return flux.Empty(204) }))
+		routes = append(routes, flux.GET(base, func(flux.Context) flux.Reply { return flux.Empty(204) }))
 		g.GET(base, func(c *gin.Context) { c.Status(204) })
-		routes = append(routes, flux.Route("GET "+base+"/users/{id}", func(in flux.Context) flux.Reply {
+		routes = append(routes, flux.GET(base+"/users/{id}", func(in flux.Context) flux.Reply {
 			if in.Path("id") == "42" {
 				return flux.Empty(204)
 			}
@@ -45,12 +45,12 @@ func makeRouters(direct bool) []subject {
 		})
 	}
 	if direct {
-		routes = append(routes, flux.ServeJSON("GET /json/{id}", func(in flux.Context) payload { return payload{in.Path("id")} }))
+		routes = append(routes, flux.ServeJSON("/json/{id}", func(in flux.Context) payload { return payload{in.Path("id")} }))
 	} else {
-		routes = append(routes, flux.Route("GET /json/{id}", func(in flux.Context) flux.Reply { return flux.JSON(200, payload{in.Path("id")}) }))
+		routes = append(routes, flux.GET("/json/{id}", func(in flux.Context) flux.Reply { return flux.JSON(200, payload{in.Path("id")}) }))
 	}
 	g.GET("/json/:id", func(c *gin.Context) { c.JSON(200, payload{c.Param("id")}) })
-	routes = append(routes, flux.Route("GET /teams/{team}/members/{id}", func(in flux.Context) flux.Reply {
+	routes = append(routes, flux.GET("/teams/{team}/members/{id}", func(in flux.Context) flux.Reply {
 		if in.Path("team") == "red" && in.Path("id") == "42" {
 			return flux.Empty(204)
 		}
@@ -141,5 +141,45 @@ func BenchmarkLoopback(b *testing.B) {
 				b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "req/s")
 			})
 		}
+	}
+}
+
+// BenchmarkNativeMiddleware isolates the incremental cost of a matched route,
+// a pass-through middleware, and an identity shared with the endpoint.
+func BenchmarkNativeMiddleware(b *testing.B) {
+	plain := flux.GET("/user/{id}", func(c flux.Context) flux.Reply {
+		if c.Path("id") != "42" {
+			return flux.Empty(400)
+		}
+		return flux.Empty(204)
+	})
+	pass := func(c flux.Context, next flux.Next) flux.Reply { return next(c) }
+	shared := flux.GET("/user/{id}", func(c flux.Context) flux.Reply {
+		if c.Get("user") != "42" {
+			return flux.Empty(400)
+		}
+		return flux.Empty(204)
+	}).Through(func(c flux.Context, next flux.Next) flux.Reply {
+		c.Set("user", c.Path("id"))
+		return next(c)
+	})
+	for _, tc := range []subject{
+		{"Plain", flux.Compile(plain)},
+		{"Pass", flux.Compile(plain.Through(pass))},
+		{"SetGet", flux.Compile(shared)},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			req := httptest.NewRequest("GET", "/user/42", nil)
+			w := &sink{header: make(http.Header)}
+			tc.h.ServeHTTP(w, req)
+			if w.code != 204 {
+				b.Fatal(w.code)
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				tc.h.ServeHTTP(w, req)
+			}
+		})
 	}
 }

@@ -16,27 +16,69 @@ type Layer = func(http.Handler) http.Handler
 
 // Binding is a reusable description of one or more routes.
 type Binding struct {
-	install func(*Service, string, []Layer)
+	install func(*Service, string, []step)
 }
 
-// Route binds an endpoint to a method and path, e.g. "GET /books/{id}".
+// GET binds a GET endpoint. Register HEAD separately when needed.
+func GET(path string, endpoint Endpoint) Binding {
+	return route(http.MethodGet, path, endpoint)
+}
+
+// POST binds a POST endpoint.
+func POST(path string, endpoint Endpoint) Binding {
+	return route(http.MethodPost, path, endpoint)
+}
+
+// PUT binds a PUT endpoint.
+func PUT(path string, endpoint Endpoint) Binding {
+	return route(http.MethodPut, path, endpoint)
+}
+
+// PATCH binds a PATCH endpoint.
+func PATCH(path string, endpoint Endpoint) Binding {
+	return route(http.MethodPatch, path, endpoint)
+}
+
+// DELETE binds a DELETE endpoint.
+func DELETE(path string, endpoint Endpoint) Binding {
+	return route(http.MethodDelete, path, endpoint)
+}
+
+// HEAD binds a HEAD endpoint.
+func HEAD(path string, endpoint Endpoint) Binding {
+	return route(http.MethodHead, path, endpoint)
+}
+
+// OPTIONS binds an OPTIONS endpoint.
+func OPTIONS(path string, endpoint Endpoint) Binding {
+	return route(http.MethodOptions, path, endpoint)
+}
+
+// Route accepts a combined method and path, including custom HTTP methods.
 func Route(pattern string, endpoint Endpoint) Binding {
+	method, path := splitPattern(pattern)
+	return route(method, path, endpoint)
+}
+
+func route(method, path string, endpoint Endpoint) Binding {
 	if endpoint == nil {
 		panic("omniflux: nil endpoint")
 	}
-	return bind(pattern, func(_ string, fields []field) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			endpoint(webContext(r, &fields)).write(w)
-		})
-	})
+	return bind(method, path, endpoint, nil)
 }
 
 // HTTP mounts a standard handler. Captures are available via Request.PathValue.
 func HTTP(pattern string, handler http.Handler) Binding {
+	method, path := splitPattern(pattern)
+	return HTTPMethod(method, path, handler)
+}
+
+// HTTPMethod mounts a standard handler with a separate method and path.
+func HTTPMethod(method, path string, handler http.Handler) Binding {
 	if handler == nil {
 		panic("omniflux: nil handler")
 	}
-	return bind(pattern, func(_ string, fields []field) http.Handler {
+	return bind(method, path, nil, func(_ string, fields []field) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			for _, f := range fields {
 				r.SetPathValue(f.name, f.read(r.URL.Path))
@@ -46,15 +88,25 @@ func HTTP(pattern string, handler http.Handler) Binding {
 	})
 }
 
-func bind(pattern string, build func(string, []field) http.Handler) Binding {
+func splitPattern(pattern string) (string, string) {
 	method, path, ok := strings.Cut(pattern, " ")
-	if !ok || method == "" || !strings.HasPrefix(path, "/") || strings.ContainsAny(pattern, "\t\r\n") || strings.Contains(path, " ") {
+	if !ok {
 		panic("omniflux: expected METHOD /path, got " + pattern)
 	}
-	return Binding{install: func(s *Service, prefix string, layers []Layer) {
+	return method, path
+}
+
+func bind(method, path string, endpoint Endpoint, build func(string, []field) http.Handler) Binding {
+	if method == "" || strings.ContainsAny(method, " \t\r\n") {
+		panic("omniflux: invalid method " + method)
+	}
+	if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, " \t\r\n") {
+		panic("omniflux: invalid path " + path)
+	}
+	return Binding{install: func(s *Service, prefix string, layers []step) {
 		full := prefix + path
 		fields := parseFields(full)
-		h := Around(build(full, fields), layers...)
+		h := compileHandler(full, fields, layers, endpoint, build)
 		if s.methods[method] == nil {
 			s.methods[method] = &index{}
 		}
@@ -69,7 +121,7 @@ func Scope(prefix string, children ...Binding) Binding {
 		panic("omniflux: invalid scope " + prefix)
 	}
 	children = slices.Clone(children)
-	return Binding{install: func(s *Service, parent string, layers []Layer) {
+	return Binding{install: func(s *Service, parent string, layers []step) {
 		for _, b := range children {
 			if b.install == nil {
 				panic("omniflux: empty binding")
@@ -79,11 +131,26 @@ func Scope(prefix string, children ...Binding) Binding {
 	}}
 }
 
-// Through returns a new binding. The first layer is the outermost wrapper.
-// Layers are built per route at compile time. Put shared state in the layer factory.
-func (b Binding) Through(layers ...Layer) Binding {
-	layers = slices.Clone(layers)
-	return Binding{install: func(s *Service, prefix string, outer []Layer) {
+// Through wraps a binding with native Middleware and standard HTTP Layer
+// functions in declaration order. Pass []Middleware and []Layer directly.
+// Invalid signatures panic at registration.
+func (b Binding) Through(middleware ...any) Binding {
+	layers := make([]step, 0, len(middleware))
+	for _, fn := range middleware {
+		switch group := fn.(type) {
+		case []Layer:
+			for _, layer := range group {
+				layers = append(layers, asStep(layer))
+			}
+		case []Middleware:
+			for _, layer := range group {
+				layers = append(layers, asStep(layer))
+			}
+		default:
+			layers = append(layers, asStep(fn))
+		}
+	}
+	return Binding{install: func(s *Service, prefix string, outer []step) {
 		b.install(s, prefix, append(slices.Clip(outer), layers...))
 	}}
 }

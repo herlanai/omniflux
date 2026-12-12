@@ -34,13 +34,13 @@ flowchart TB
 | JSON POST | `flux.AcceptJSON(path, op)` | 解码后调用 Invoke，再将公开错误映射为 HTTP 状态和 JSON |
 | MCP HTTP 或 stdio | `mcpflux.Publish(server, op)` | SDK 校验 schema 后调用 Invoke，将失败转换成工具错误 |
 
-`Check` 返回新值。不同版本的操作可以复用同一实现，互不增加校验规则。把需要所有入口执行的检查放在操作上。每次调用会先检查 context 是否已经取消，再按顺序检查输入，首个失败会阻止业务函数运行。运行中的取消依赖业务函数将 context 传递给下游。
+`CheckContext` 和 `Check` 都返回新值。不同版本的操作可以复用同一实现，互不增加校验规则。把需要所有入口执行的检查放在操作上。每次调用会先检查 context 是否已经取消，再按顺序检查输入，首个失败会阻止业务函数运行。运行中的取消依赖业务函数将 context 传递给下游。
 
 `Invoke` 丢弃失败时的部分输出。InvalidInput 表示可公开的输入错误，HTTP 返回 400。取消和超时分别映射为 408、504。其他内部错误写入服务端日志，对外返回通用错误。服务端应限制日志访问并避免将敏感值写入错误。
 
 ## 从声明到只读服务
 
-1. [Binding](../service.go) 描述端点或一组端点。`Scope` 组合前缀，`Through` 组合标准 HTTP 中间件。同一声明可重复编译。外层作用域先执行，同一 Through 内从左到右进入。中间件直接返回即可拒绝请求。
+1. [Binding](../service.go) 描述端点或一组端点。`Scope` 组合前缀，`Through` 组合[原生中间件](../native.go)和标准 HTTP 中间件。同一声明可重复编译。外层作用域先执行，同一 Through 内从左到右进入。中间件直接返回即可拒绝请求。
 2. `Compile` 展开作用域、检查冲突并按方法建立索引。错误的路径和重复路由在构建时触发 panic。每条具体路由独立构造中间件链，Capacity 的计数器由工厂创建，共用同一层的路由共享额度。`Around` 包裹整个服务，也能处理 404 和 405。
 3. [路径索引](../index.go) 为 GET 与 POST 保留直接入口。先检查静态表，再检查固定前缀加末尾单参数的表，最后进入按段分支的树。两个表在计算字符串哈希前先用长度对 64 取模检查对应位。长度冲突仍会进行完整键匹配。树中无竞争的固定段直接比较字面量并检查分隔符，只有需要回退的路径才递归。优先级依次为字面量、单段参数、尾部通配符。复杂路径可能回溯，需按业务路由分布压测。
 4. [Context](../context.go) 根据编译出的字节偏移和段数按需读取字段。匹配阶段无需保存捕获值或复用请求对象。普通端点返回 [Reply](../reply.go)，输出统一在 HTTP 边界提交。流式响应、WebSocket 和原生处理器走 `HTTP`，原生处理器可用 `Request.PathValue` 读取字段。
@@ -48,24 +48,28 @@ flowchart TB
 
 ## 上下文生命周期
 
-普通 HTTP 端点接收值类型 `flux.Context`，嵌入请求的标准上下文，路径字段描述由编译后的路由共享。保留 `Input` 类型别名。校验与业务执行使用同一份调用元数据。每次进入操作都会设置当前操作名，嵌套操作返回后外层名称保持不变。通过 `flux.FromContext` 恢复元数据时保留派生上下文的 deadline、取消原因和中间件值。
+原生中间件与普通 HTTP 端点接收值类型 `flux.Context`，嵌入请求的标准上下文，路径字段描述由编译后的路由共享。保留 `Input` 类型别名。校验与业务执行使用同一份调用元数据。每次进入操作都会设置当前操作名，嵌套操作返回后外层名称保持不变。通过 `flux.FromContext` 恢复元数据时保留派生上下文的 deadline、取消原因和中间件值。
 
 | 场景 | 获取方式 | 可用信息 |
 | --- | --- | --- |
-| 普通 HTTP 路由 | 直接接收 flux.Context | 请求、路由模板、路径字段、查询参数、请求头 |
+| 原生中间件与普通 HTTP 路由 | 直接接收 flux.Context | 请求、路由模板、路径字段、查询参数、请求头 |
 | 原生 HTTP 处理器 | flux.FromContext(r.Context()) | 同上，另可调用 r.PathValue |
-| JSON 操作 | flux.FromContext(ctx) | HTTP 信息和操作名 |
-| MCP 工具 | flux.FromContext(ctx) | SDK 上下文、操作名、协议来源，HTTP 模式下还可读取 SDK 转交的请求头 |
-| 进程内调用 | flux.FromContext(ctx) | 调用方上下文和操作名，传入普通上下文时来源为 Local |
+| JSON 操作 | DefineContext 和 CheckContext 直接接收 flux.Context | HTTP 信息和操作名 |
+| MCP 工具 | DefineContext 直接接收 flux.Context | SDK 上下文、操作名、协议来源，HTTP 模式下还可读取 SDK 转交的请求头 |
+| 进程内调用 | DefineContext 直接接收 flux.Context | 调用方上下文和操作名，传入普通上下文时来源为 Local |
 
-普通 HTTP 中间件在路由端点前执行，使用 r.Context() 写入值。业务需要跨服务传播的请求 ID 由入口校验或生成。请求结束后不要持有请求体、请求对象或其引用。stdio 和本地调用没有可读取的 HTTP 请求。
+`Through` 在注册时校验中间件签名。`Compile` 将紧邻原生端点的中间件预先组合成 `func(Context) Reply`。原生链通过 `next(ctx)` 同步调用下游，返回的 `Reply` 可以在写出前修改。对 `ServeJSON` 和 `AcceptJSON`，需要返回完整响应时使用独立的 JSON 字节切片，直接写出时保留缓冲区复用。跨入标准 HTTP 层或流式处理器后，由下游负责写出，外层原生中间件只能观察状态码。
+
+同一条原生链内的上下文副本共享请求级存储。首个键值直接存放在存储结构中，第二个不同的键才会分配 map。没有原生中间件的普通路由仅在调用 `Set` 时创建存储。标准 HTTP 层通过 `r.WithContext` 派生上下文时需保留父上下文。已有操作可继续使用 `Define` 和 `Check`，通过 `flux.FromContext(ctx)` 访问请求数据。
+
+业务需要跨服务传播的请求 ID 由入口校验或生成。请求结束后不要持有请求体、请求对象或其引用。stdio 和本地调用没有可读取的 HTTP 请求。
 
 ## JSON 编解码
 
 HTTP 和智能体示例输出采用 [Omnic v0.1.3](https://github.com/herlanai/omnic/tree/v0.1.3)。MCP 封包和 schema 校验由 [Go SDK v1.9.1](https://github.com/modelcontextprotocol/go-sdk/releases/tag/v1.9.1) 负责。SDK 内部仍间接使用 Segment。单独导入 OmniFlux 的 HTTP 核心不需要 Segment。
 
 - [Context.Decode 和 AcceptJSON](../json_binding.go) 使用 omnic.UnmarshalStrict，拒绝无效 UTF-8、未知结构体字段和尾随内容。AcceptJSON 在解码前拒绝顶层 null，直接将请求体解码为输入类型。Context.Decode 仍允许 JSON null。普通字符串在请求缓冲区归还后仍然有效。自定义 UnmarshalJSON 如需保留传入字节，仍要自行复制。
-- [JSON 与 SSE](../reply.go) 使用 omnic.Marshal，生成由调用方持有的字节切片。ServeJSON 与 AcceptJSON 的成功响应使用 omnic.Append 复用临时缓冲区，编码成功后才提交响应，Write 返回后才允许复用。每个响应缓冲区带有独立的 256 字节存储，扩容后才更新复用的切片。读写池只复用容量不超过 64 KiB 的缓冲区，归还前清理已用区域。该阈值不限制请求大小，外部入口仍需 MaxBody。
+- [JSON 与 SSE](../reply.go) 使用 omnic.Marshal，生成由调用方持有的字节切片。ServeJSON 与 AcceptJSON 直接写出成功响应时使用 omnic.Append 复用临时缓冲区，编码成功后才提交响应，Write 返回后才允许复用。每个响应缓冲区带有独立的 256 字节存储，扩容后才更新复用的切片。读写池只复用容量不超过 64 KiB 的缓冲区，归还前清理已用区域。该阈值不限制请求大小，外部入口仍需 MaxBody。
 - Omnic 原生处理常见结构体、切片和 omitzero，并为 `map[string]string` 提供专用编码路径。部分复杂类型会走库内标准库兼容路径。结构体基准的结果不一定适用于动态对象。Map 键排序和 HTML 转义由编码器处理。示例客户端使用 omnic.NewLineEncoder，每条结果追加一个换行符。
 
 ## 访问日志
@@ -78,7 +82,9 @@ HTTP 和智能体示例输出采用 [Omnic v0.1.3](https://github.com/herlanai/o
 
 ## HTTP 约定
 
-- 路由写作 `GET /users/{id}`。单段参数匹配非空段。`/files/{path...}` 捕获剩余部分，去掉分隔斜杠。字段名使用合法 Go 标识符。使用解码后的 URL.Path，保留末尾和重复斜杠，%2F 会成为分隔符。网关与应用应采用一致的路径策略。
+- 使用 `flux.GET("/users/{id}", handler)` 或 `flux.POST("/users", handler)` 注册普通端点。方法与路径直接传给绑定逻辑。标准库处理器可用 `flux.HTTPMethod(http.MethodGet, "/events", handler)`。兼容入口 `Route` 和 `HTTP` 仍支持组合字符串，仅在注册时拆分一次。编译后的路由模板仍含方法，便于 `Context.Pattern()` 和访问日志区分同一路径的不同方法。
+- `ServeJSON("/users/{id}", lookup)` 默认为 GET，显式写法 `ServeJSON("POST /search", search)` 仍可用。`AcceptJSON` 固定注册 POST。
+- 单段参数匹配非空段。`/files/{path...}` 捕获剩余部分，去掉分隔斜杠。字段名使用合法 Go 标识符。使用解码后的 URL.Path，保留末尾和重复斜杠，%2F 会成为分隔符。网关与应用应采用一致的路径策略。
 - HEAD 和 OPTIONS 单独声明。方法不匹配时返回 405 和 Allow，未知路径返回 404 或交给 WithFallback。业务上下文通过 Request.Context 传递。路由中间件在匹配后运行，避免在其中改写路径。
 - Recover 捕获同一个服务 goroutine 的 panic，写头前返回 500，已提交时让 net/http 中断响应。MCP RPC 有独立的恢复中间件。业务自行启动的 goroutine 需要自行处理 panic。AccessLog 记录路由模板、状态和耗时，建议放在 Recover 外层。
 - MaxBody 对已知超长请求直接返回 413。分块传输在读取时产生 *http.MaxBytesError，AcceptJSON 会将其映射为 413。Context.Decode 拒绝未知结构体字段和多个 JSON 值。表单、上传和 Cookie 直接使用标准库。

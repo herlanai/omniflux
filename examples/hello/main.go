@@ -27,7 +27,7 @@ type output struct {
 	Message string `json:"message"`
 }
 
-func validate(_ context.Context, in input) error {
+func validate(_ flux.Context, in input) error {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		return flux.InvalidInput("name is required")
@@ -35,7 +35,7 @@ func validate(_ context.Context, in input) error {
 	return nil
 }
 
-func greet(_ context.Context, in input) (output, error) {
+func greet(_ flux.Context, in input) (output, error) {
 	return output{"Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
 }
 
@@ -46,7 +46,7 @@ func main() {
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	hello := flux.Define("greet", "Greet someone by name", greet).Check(validate)
+	hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
 	tools := mcpflux.New("omniflux-hello", "0.1.0")
 	mcpflux.Publish(tools, hello)
 	if *stdio {
@@ -61,15 +61,15 @@ func main() {
 	srv.HTTP.WriteTimeout = 30 * time.Second
 
 	api := flux.Scope("/v1",
-		flux.ServeJSON("GET /users/{id}", func(in flux.Context) map[string]string {
+		flux.ServeJSON("/users/{id}", func(in flux.Context) map[string]string {
 			return map[string]string{"id": in.Path("id")}
 		}),
 		flux.AcceptJSON("/greet", hello),
 	).Through(flux.Capacity(256), flux.MaxBody(1<<20))
 	agent := mcpflux.Streamable("/agent/mcp", tools, mcpflux.Options{MaxBodyBytes: 1 << 20})
 	app := flux.Compile(
-		flux.Route("GET /livez", func(flux.Context) flux.Reply { return flux.Empty(http.StatusOK) }),
-		flux.Route("GET /readyz", srv.Ready),
+		flux.GET("/livez", func(flux.Context) flux.Reply { return flux.Empty(http.StatusOK) }),
+		flux.GET("/readyz", srv.Ready),
 		api, agent.Through(flux.Capacity(64)),
 	)
 	logger := fluxlog.New(os.Stderr)

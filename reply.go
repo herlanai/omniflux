@@ -114,5 +114,5 @@ func Files(prefix string, files fs.FS) Binding {
 		}
 		return http.StripPrefix(strings.TrimSuffix(path, "/{file...}"), http.FileServerFS(files))
 	}
-	return Scope(prefix, bind("GET /{file...}", build), bind("HEAD /{file...}", build))
+	return Scope(prefix, bind(http.MethodGet, "/{file...}", nil, build), bind(http.MethodHead, "/{file...}", nil, build))
 }

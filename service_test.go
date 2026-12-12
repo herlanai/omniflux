@@ -25,7 +25,7 @@ func TestRouting(t *testing.T) {
 	show := func(in flux.Context) flux.Reply {
 		return flux.Text(200, fmt.Sprintf("%s|%s|%s|%s", in.Request.Pattern, in.Path("id"), in.Path("item"), in.Path("rest")))
 	}
-	routes := []flux.Binding{flux.Route("POST /u/{user}", show)}
+	routes := []flux.Binding{flux.POST("/u/{user}", show)}
 	for _, path := range []string{
 		"/u/{rest...}",
 		"/u/{id}",
@@ -39,7 +39,7 @@ func TestRouting(t *testing.T) {
 		"/",
 		"/files/{id}/{rest...}",
 	} {
-		routes = append(routes, flux.Route("GET "+path, show))
+		routes = append(routes, flux.GET(path, show))
 	}
 	app := flux.Compile(routes...)
 	for path, want := range map[string]string{
@@ -60,6 +60,56 @@ func TestRouting(t *testing.T) {
 	}
 	if w := request(app, "GET", "/missing"); w.Code != 404 {
 		t.Fatal(w)
+	}
+}
+
+func TestMethodBindings(t *testing.T) {
+	const path = "/items/{id}"
+	show := func(c flux.Context) flux.Reply {
+		return flux.Reply{Status: 204, Header: http.Header{"X-Match": {c.Pattern() + "=" + c.Path("id")}}}
+	}
+	app := flux.Compile(flux.Scope("/v1",
+		flux.GET(path, show), flux.POST(path, show),
+		flux.PUT(path, show), flux.PATCH(path, show),
+		flux.DELETE(path, show), flux.HEAD(path, show), flux.OPTIONS(path, show),
+		flux.Route("PURGE "+path, show),
+	))
+	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "PURGE"} {
+		w := request(app, method, "/v1/items/42")
+		if got := w.Header().Get("X-Match"); w.Code != 204 || got != method+" /v1"+path+"=42" {
+			t.Errorf("%s: %d %q", method, w.Code, got)
+		}
+	}
+}
+
+func TestMethodBindingErrors(t *testing.T) {
+	h := func(flux.Context) flux.Reply { return flux.Empty(204) }
+	for name, register := range map[string]func(){
+		"method in path": func() { flux.GET("GET /items", h) },
+		"missing slash":  func() { flux.POST("items", h) },
+		"nil endpoint":   func() { flux.PUT("/items", nil) },
+		"duplicate":      func() { flux.Compile(flux.GET("/items/{id}", h), flux.Route("GET /items/{key}", h)) },
+		"invalid method": func() { flux.HTTPMethod("GET POST", "/", http.NotFoundHandler()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("expected invalid binding to panic")
+				}
+			}()
+			register()
+		})
+	}
+}
+
+func TestServeJSONDefaultMethod(t *testing.T) {
+	show := func(c flux.Context) string { return c.Pattern() }
+	app := flux.Compile(flux.ServeJSON("/items", show), flux.ServeJSON("POST /items", show))
+	for _, method := range []string{"GET", "POST"} {
+		w := request(app, method, "/items")
+		if w.Code != 200 || w.Body.String() != fmt.Sprintf("%q", method+" /items") {
+			t.Fatalf("%s: %d %q", method, w.Code, w.Body)
+		}
 	}
 }
 
@@ -115,7 +165,7 @@ func TestReusableBindings(t *testing.T) {
 			w.WriteHeader(403)
 		})
 	}
-	endpoint := flux.Route("GET /{id}", func(in flux.Context) flux.Reply {
+	endpoint := flux.GET("/{id}", func(in flux.Context) flux.Reply {
 		if in.Request.Context().Value(tenantKey{}) != nil {
 			t.Error("unexpected tenant")
 		}

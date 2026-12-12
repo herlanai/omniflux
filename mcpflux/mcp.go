@@ -65,9 +65,9 @@ func Streamable(path string, s *mcp.Server, opts Options) flux.Binding {
 		h.ServeHTTP(w, r)
 	})
 	return flux.Scope("",
-		flux.HTTP("GET "+path, handle),
-		flux.HTTP("POST "+path, handle),
-		flux.HTTP("DELETE "+path, handle),
+		flux.HTTPMethod(http.MethodGet, path, handle),
+		flux.HTTPMethod(http.MethodPost, path, handle),
+		flux.HTTPMethod(http.MethodDelete, path, handle),
 	)
 }
 

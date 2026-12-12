@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/herlanai/omnic"
@@ -85,14 +86,20 @@ func writeResult(w http.ResponseWriter, v any) {
 	}
 }
 
-// ServeJSON binds an endpoint that always returns a JSON value with status
-// 200. It encodes directly into temporary storage valid until Write returns.
+// ServeJSON binds a JSON endpoint with status 200. A bare path uses GET.
+// An explicit pattern such as "POST /search" selects a different method.
+// Direct writes reuse temporary storage. Native middleware gets an owned Reply.
 // Use Route and Reply when a handler needs to choose the status or headers.
 func ServeJSON[T any](pattern string, endpoint func(Context) T) Binding {
 	if endpoint == nil {
 		panic("omniflux: nil JSON endpoint")
 	}
-	return bind(pattern, func(_ string, fields []field) http.Handler {
+	method, path := http.MethodGet, pattern
+	if !strings.HasPrefix(pattern, "/") {
+		method, path = splitPattern(pattern)
+	}
+	reply := func(c Context) Reply { return JSON(http.StatusOK, endpoint(c)) }
+	return bind(method, path, reply, func(_ string, fields []field) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			writeResult(w, endpoint(webContext(r, &fields)))
 		})
@@ -105,34 +112,49 @@ func AcceptJSON[In, Out any](path string, op Operation[In, Out]) Binding {
 	if op.run == nil {
 		panic("omniflux: undefined operation")
 	}
-	return bind("POST "+path, func(_ string, fields []field) http.Handler {
+	reply := func(c Context) Reply {
+		out, failure := op.accept(c)
+		if failure.Status != 0 {
+			return failure
+		}
+		return JSON(http.StatusOK, out)
+	}
+	return bind(http.MethodPost, path, reply, func(_ string, fields []field) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			in := webContext(r, &fields)
-			var value In
-			if err := decodeJSON(r, &value, true); err != nil {
-				var tooLarge *http.MaxBytesError
-				if errors.As(err, &tooLarge) {
-					w.WriteHeader(http.StatusRequestEntityTooLarge)
-					return
-				}
-				JSON(http.StatusBadRequest, map[string]string{"error": "invalid JSON input"}).write(w)
+			out, failure := op.accept(webContext(r, &fields))
+			if failure.Status != 0 {
+				failure.write(w)
 				return
 			}
-			out, err := op.invoke(in, value)
-			if err == nil {
-				writeResult(w, out)
-				return
-			}
-			status := http.StatusBadRequest
-			switch err {
-			case context.DeadlineExceeded:
-				status = http.StatusGatewayTimeout
-			case context.Canceled:
-				status = http.StatusRequestTimeout
-			case internalError:
-				status = http.StatusInternalServerError
-			}
-			JSON(status, map[string]string{"error": err.Error()}).write(w)
+			writeResult(w, out)
 		})
 	})
+}
+
+// accept shares input validation and error mapping between the direct writer
+// and middleware that needs an owned response after next returns.
+func (op Operation[In, Out]) accept(in Context) (Out, Reply) {
+	var value In
+	if err := decodeJSON(in.Request, &value, true); err != nil {
+		var zero Out
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return zero, Empty(http.StatusRequestEntityTooLarge)
+		}
+		return zero, JSON(http.StatusBadRequest, map[string]string{"error": "invalid JSON input"})
+	}
+	out, err := op.invoke(in, value)
+	if err == nil {
+		return out, Reply{}
+	}
+	status := http.StatusBadRequest
+	switch err {
+	case context.DeadlineExceeded:
+		status = http.StatusGatewayTimeout
+	case context.Canceled:
+		status = http.StatusRequestTimeout
+	case internalError:
+		status = http.StatusInternalServerError
+	}
+	return out, JSON(status, map[string]string{"error": err.Error()})
 }

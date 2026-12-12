@@ -11,12 +11,23 @@ import (
 // local callers, HTTP bindings and optional protocol adapters.
 type Operation[In, Out any] struct {
 	name, description string
-	checks            []func(context.Context, In) error
-	run               func(context.Context, In) (Out, error)
+	checks            []func(Context, In) error
+	run               func(Context, In) (Out, error)
 }
 
 // Define creates an operation without publishing it to any transport.
 func Define[In, Out any](name, description string, fn func(context.Context, In) (Out, error)) Operation[In, Out] {
+	if fn == nil {
+		panic("omniflux: operation requires a name and implementation")
+	}
+	return DefineContext(name, description, func(c Context, in In) (Out, error) {
+		return fn(c, in)
+	})
+}
+
+// DefineContext creates an operation that receives the same Context as
+// native middleware. Request is nil for local and non-HTTP invocations.
+func DefineContext[In, Out any](name, description string, fn func(Context, In) (Out, error)) Operation[In, Out] {
 	if name == "" || fn == nil {
 		panic("omniflux: operation requires a name and implementation")
 	}
@@ -34,27 +45,37 @@ func (op Operation[In, Out]) Call(ctx context.Context, in In) (Out, error) {
 	return op.call(FromContext(ctx), in)
 }
 
-// Keep the request context concrete until it reaches user code. Otherwise
-// binding an operation boxes it twice, before and after setting the name.
+// Keep the context concrete throughout the native invocation.
 func (op Operation[In, Out]) call(call Context, in In) (Out, error) {
 	if err := call.Err(); err != nil {
 		var zero Out
 		return zero, err
 	}
 	call.operation = op.name
-	var ctx context.Context = call
+	if len(op.checks) > 0 && call.values == nil {
+		call.initValues()
+	}
 	for _, check := range op.checks {
-		if err := check(ctx, in); err != nil {
+		if err := check(call, in); err != nil {
 			var zero Out
 			return zero, err
 		}
 	}
-	return op.run(ctx, in)
+	return op.run(call, in)
 }
 
 // Check returns a new operation with a precondition applied to every
 // invocation, including local and stdio calls. Checks run in declaration order.
 func (op Operation[In, Out]) Check(check func(context.Context, In) error) Operation[In, Out] {
+	if check == nil {
+		panic("omniflux: nil check")
+	}
+	return op.CheckContext(func(c Context, in In) error { return check(c, in) })
+}
+
+// CheckContext adds a precondition that shares request-local values with
+// the operation and any preceding native middleware.
+func (op Operation[In, Out]) CheckContext(check func(Context, In) error) Operation[In, Out] {
 	if check == nil {
 		panic("omniflux: nil check")
 	}
