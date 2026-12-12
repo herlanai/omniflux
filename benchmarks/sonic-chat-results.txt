@@ -1,0 +1,16 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	  124128	     17059 ns/op	      3988 payload-B	     58621 req/s	   52018 B/op	     184 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	  139126	     16986 ns/op	      3988 payload-B	     58871 req/s	   52671 B/op	     184 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	  138831	     17166 ns/op	      3988 payload-B	     58256 req/s	   51988 B/op	     184 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	  143403	     17243 ns/op	      3988 payload-B	     57995 req/s	   53342 B/op	     184 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	  137307	     18149 ns/op	      3988 payload-B	     55101 req/s	   52499 B/op	     184 allocs/op
+BenchmarkChatPOST/Gin-12              	   83204	     28167 ns/op	      3988 payload-B	     35502 req/s	   47174 B/op	     195 allocs/op
+BenchmarkChatPOST/Gin-12              	   78381	     28410 ns/op	      3988 payload-B	     35198 req/s	   47114 B/op	     195 allocs/op
+BenchmarkChatPOST/Gin-12              	   82418	     28835 ns/op	      3988 payload-B	     34680 req/s	   47326 B/op	     195 allocs/op
+BenchmarkChatPOST/Gin-12              	   83886	     28097 ns/op	      3988 payload-B	     35591 req/s	   46992 B/op	     195 allocs/op
+BenchmarkChatPOST/Gin-12              	   86415	     28624 ns/op	      3988 payload-B	     34935 req/s	   47317 B/op	     195 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	26.561s

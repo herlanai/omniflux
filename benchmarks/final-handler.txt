@@ -1,0 +1,10 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  114009	      5162 ns/op	    6898 B/op	      11 allocs/op
+BenchmarkChatHandler-12    	  116479	      5189 ns/op	    6893 B/op	      11 allocs/op
+BenchmarkChatHandler-12    	  118311	      5212 ns/op	    6896 B/op	      11 allocs/op
+BenchmarkChatHandler-12    	  116167	      5137 ns/op	    6899 B/op	      11 allocs/op
+BenchmarkChatHandler-12    	  114738	      5190 ns/op	    6896 B/op	      11 allocs/op
+PASS

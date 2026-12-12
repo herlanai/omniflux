@@ -1,0 +1,6 @@
+.git
+.github
+benchmarks
+docs
+deploy
+**/*_test.go

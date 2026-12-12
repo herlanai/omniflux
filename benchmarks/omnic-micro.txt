@@ -1,0 +1,220 @@
+Round 1 pre-omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Segment-12         	 9707178	        36.38 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12         	 7022534	        52.20 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12          	  153144	      2351 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12          	  107052	      3396 ns/op	    5696 B/op	      69 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  115203	      5476 ns/op	    6898 B/op	      11 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 2608994	       133.9 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 1 omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Omnic-12         	13478160	        26.31 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Omnic-12         	 7964769	        44.90 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Omnic-12          	  193886	      1855 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Omnic-12          	  158402	      2386 ns/op	    5328 B/op	       4 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  142542	      4209 ns/op	    5635 B/op	      10 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 3300771	       110.1 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 2 omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Omnic-12         	13434631	        26.42 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Omnic-12         	 8131695	        45.29 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Omnic-12          	  196980	      2128 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Omnic-12          	  147207	      2469 ns/op	    5328 B/op	       4 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  140682	      4205 ns/op	    5635 B/op	      10 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 3216716	       106.8 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 2 pre-omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Segment-12         	 9954501	        36.51 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12         	 7077042	        51.11 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12          	  173941	      2178 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12          	  107223	      3408 ns/op	    5696 B/op	      69 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  111889	      5329 ns/op	    6898 B/op	      11 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 2328301	       139.1 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 3 pre-omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Segment-12         	 9573566	        42.27 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12         	 6531932	        51.13 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12          	  162164	      2193 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12          	  104484	      3398 ns/op	    5696 B/op	      69 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  114108	      5240 ns/op	    6897 B/op	      11 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 2701011	       129.1 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 3 omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Omnic-12         	13821787	        26.04 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Omnic-12         	 8205813	        44.32 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Omnic-12          	  199874	      1860 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Omnic-12          	  147367	      2405 ns/op	    5328 B/op	       4 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  141363	      4178 ns/op	    5633 B/op	      10 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 3299428	       109.9 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 4 omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Omnic-12         	13559746	        25.92 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Omnic-12         	 8033786	        44.35 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Omnic-12          	  199878	      1831 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Omnic-12          	  157657	      2332 ns/op	    5328 B/op	       4 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  143230	      4188 ns/op	    5632 B/op	      10 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 3180192	       104.5 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 4 pre-omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Segment-12         	10051455	        35.57 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12         	 7196479	        50.42 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12          	  173947	      2143 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12          	  109328	      3309 ns/op	    5696 B/op	      69 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  115117	      5218 ns/op	    6897 B/op	      11 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 2642424	       131.4 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 5 pre-omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Segment-12         	 9879952	        36.02 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12         	 7169142	        50.54 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12          	  171468	      2138 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12          	  109952	      3292 ns/op	    5696 B/op	      69 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  114612	      5192 ns/op	    6897 B/op	      11 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 2711226	       135.0 ns/op	      48 B/op	       3 allocs/op
+PASS
+Round 5 omnic
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Omnic-12         	13585310	        26.35 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Omnic-12         	 8031978	        45.06 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Omnic-12          	  199708	      1830 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Omnic-12          	  155619	      2298 ns/op	    5328 B/op	       4 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatHandler-12    	  146838	      4196 ns/op	    5637 B/op	      10 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/JSON/OmniFlux-12         	 3232242	       108.3 ns/op	      48 B/op	       3 allocs/op
+PASS

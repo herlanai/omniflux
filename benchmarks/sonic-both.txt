@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   63081	     17443 ns/op	      3988 payload-B	     57329 req/s	   28888 B/op	     119 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	   70549	     15871 ns/op	      3988 payload-B	     63010 req/s	   28614 B/op	     119 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	   71395	     16480 ns/op	      3988 payload-B	     60679 req/s	   28564 B/op	     119 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	   71002	     16636 ns/op	      3988 payload-B	     60110 req/s	   28799 B/op	     119 allocs/op
+BenchmarkChatPOST/OmniFlux-12         	   73350	     16702 ns/op	      3988 payload-B	     59871 req/s	   28011 B/op	     119 allocs/op
+BenchmarkChatPOST/Gin-12              	   72025	     16903 ns/op	      3988 payload-B	     59162 req/s	   39244 B/op	     183 allocs/op
+BenchmarkChatPOST/Gin-12              	   71434	     16692 ns/op	      3988 payload-B	     59909 req/s	   39641 B/op	     183 allocs/op
+BenchmarkChatPOST/Gin-12              	   67864	     16941 ns/op	      3988 payload-B	     59030 req/s	   40074 B/op	     183 allocs/op
+BenchmarkChatPOST/Gin-12              	   68383	     17674 ns/op	      3988 payload-B	     56579 req/s	   38642 B/op	     183 allocs/op
+BenchmarkChatPOST/Gin-12              	   68952	     18702 ns/op	      3988 payload-B	     53470 req/s	   40365 B/op	     183 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12         	  108009	     10081 ns/op	     99193 req/s	    6508 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12         	  107524	     10489 ns/op	     95337 req/s	    6537 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12         	  107829	     10621 ns/op	     94151 req/s	    6539 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12         	  117249	     10056 ns/op	     99443 req/s	    6508 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12         	  113894	     10500 ns/op	     95238 req/s	    6535 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/Gin-12              	  117030	      9924 ns/op	    100764 req/s	    6641 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/Gin-12              	  117531	     10101 ns/op	     99001 req/s	    6554 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/Gin-12              	  115665	     10151 ns/op	     98516 req/s	    6602 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/Gin-12              	  117304	      9768 ns/op	    102374 req/s	    6566 B/op	      72 allocs/op
+BenchmarkLoopback/96Clients/Gin-12              	  119816	      9994 ns/op	    100056 req/s	    6579 B/op	      72 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	29.035s

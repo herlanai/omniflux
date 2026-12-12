@@ -1,0 +1,20 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkConcurrentJSON/OmniFlux-12         	19897334	        34.65 ns/op	      32 B/op	       2 allocs/op
+BenchmarkConcurrentJSON/OmniFlux-12         	16232356	        35.62 ns/op	      32 B/op	       2 allocs/op
+BenchmarkConcurrentJSON/OmniFlux-12         	18501814	        38.25 ns/op	      32 B/op	       2 allocs/op
+BenchmarkConcurrentJSON/OmniFlux-12         	17284196	        34.51 ns/op	      32 B/op	       2 allocs/op
+BenchmarkConcurrentJSON/OmniFlux-12         	19469246	        30.69 ns/op	      32 B/op	       2 allocs/op
+BenchmarkConcurrentJSON/Gin-12              	 7265384	        92.75 ns/op	      64 B/op	       4 allocs/op
+BenchmarkConcurrentJSON/Gin-12              	 7760752	        83.77 ns/op	      64 B/op	       4 allocs/op
+BenchmarkConcurrentJSON/Gin-12              	 7394478	        88.35 ns/op	      64 B/op	       4 allocs/op
+BenchmarkConcurrentJSON/Gin-12              	 7293922	        82.40 ns/op	      64 B/op	       4 allocs/op
+BenchmarkConcurrentJSON/Gin-12              	 7188523	        89.82 ns/op	      64 B/op	       4 allocs/op
+BenchmarkConcurrentJSON/Reply-12            	15874730	        38.04 ns/op	      48 B/op	       3 allocs/op
+BenchmarkConcurrentJSON/Reply-12            	16950888	        32.98 ns/op	      48 B/op	       3 allocs/op
+BenchmarkConcurrentJSON/Reply-12            	17843556	        39.87 ns/op	      48 B/op	       3 allocs/op
+BenchmarkConcurrentJSON/Reply-12            	17539008	        36.49 ns/op	      48 B/op	       3 allocs/op
+BenchmarkConcurrentJSON/Reply-12            	16398052	        35.72 ns/op	      48 B/op	       3 allocs/op
+PASS

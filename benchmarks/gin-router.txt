@@ -1,0 +1,18 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/Static/Gin-12         	 8398459	        38.24 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12         	 9601492	        37.78 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12         	 9324501	        37.72 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12          	 7503654	        48.23 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12          	 7529890	        48.55 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12          	 7616985	        47.91 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12          	 8279548	        44.15 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12          	 8086374	        44.02 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12          	 8174362	        44.31 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/JSON/Gin-12           	 1247262	       287.9 ns/op	      64 B/op	       4 allocs/op
+BenchmarkRouter/JSON/Gin-12           	 1234920	       294.0 ns/op	      64 B/op	       4 allocs/op
+BenchmarkRouter/JSON/Gin-12           	 1217863	       293.5 ns/op	      64 B/op	       4 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	6.131s

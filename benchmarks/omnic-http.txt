@@ -1,0 +1,210 @@
+Round 1 previous
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   49915	     21407 ns/op	      3988 payload-B	     46713 req/s	   25038 B/op	     118 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   61101	     20122 ns/op	      3988 payload-B	     49696 req/s	   24987 B/op	     119 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  112136	     10489 ns/op	     95342 req/s	    6468 B/op	      71 allocs/op
+PASS
+Round 1 current
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   51130	     23735 ns/op	      3988 payload-B	     42133 req/s	   23807 B/op	     117 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   60066	     19628 ns/op	      3988 payload-B	     50949 req/s	   23554 B/op	     117 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  111130	     11002 ns/op	     90889 req/s	    6468 B/op	      71 allocs/op
+PASS
+Round 1 Gin
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/Gin-12     	   33356	     35179 ns/op	      3988 payload-B	     28426 req/s	   42655 B/op	     131 allocs/op
+BenchmarkChatDedicated/Gin-12         	   46366	     26951 ns/op	      3988 payload-B	     37105 req/s	   41957 B/op	     132 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/Gin-12         	  108993	     10354 ns/op	     96585 req/s	    6494 B/op	      72 allocs/op
+PASS
+Round 2 Gin
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/Gin-12     	   42348	     29006 ns/op	      3988 payload-B	     34475 req/s	   42942 B/op	     131 allocs/op
+BenchmarkChatDedicated/Gin-12         	   41965	     25886 ns/op	      3988 payload-B	     38631 req/s	   41874 B/op	     132 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/Gin-12         	  110748	     10307 ns/op	     97017 req/s	    6492 B/op	      72 allocs/op
+PASS
+Round 2 current
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   56793	     20334 ns/op	      3988 payload-B	     49178 req/s	   23617 B/op	     116 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   59791	     19293 ns/op	      3988 payload-B	     51833 req/s	   23565 B/op	     117 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  109860	     10255 ns/op	     97517 req/s	    6465 B/op	      71 allocs/op
+PASS
+Round 2 previous
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   49794	     21654 ns/op	      3988 payload-B	     46181 req/s	   25351 B/op	     118 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   57208	     20975 ns/op	      3988 payload-B	     47676 req/s	   24971 B/op	     119 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  108170	     13891 ns/op	     71990 req/s	    6477 B/op	      71 allocs/op
+PASS
+Round 3 previous
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   55494	     22278 ns/op	      3988 payload-B	     44887 req/s	   25319 B/op	     118 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   57139	     22953 ns/op	      3988 payload-B	     43568 req/s	   24922 B/op	     119 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  103246	     10550 ns/op	     94785 req/s	    6469 B/op	      71 allocs/op
+PASS
+Round 3 current
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   56990	     20733 ns/op	      3988 payload-B	     48233 req/s	   23869 B/op	     117 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   61207	     19959 ns/op	      3988 payload-B	     50103 req/s	   23623 B/op	     117 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  110992	     10297 ns/op	     97114 req/s	    6463 B/op	      71 allocs/op
+PASS
+Round 3 Gin
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/Gin-12     	   40291	     30754 ns/op	      3988 payload-B	     32516 req/s	   43029 B/op	     131 allocs/op
+BenchmarkChatDedicated/Gin-12         	   45831	     25875 ns/op	      3988 payload-B	     38647 req/s	   41927 B/op	     132 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/Gin-12         	  110972	     10290 ns/op	     97177 req/s	    6492 B/op	      72 allocs/op
+PASS
+Round 4 Gin
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/Gin-12     	   39450	     28483 ns/op	      3988 payload-B	     35109 req/s	   42759 B/op	     131 allocs/op
+BenchmarkChatDedicated/Gin-12         	   46548	     25860 ns/op	      3988 payload-B	     38670 req/s	   41921 B/op	     131 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/Gin-12         	  111135	     10413 ns/op	     96036 req/s	    6493 B/op	      72 allocs/op
+PASS
+Round 4 current
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   57778	     20499 ns/op	      3988 payload-B	     48783 req/s	   23830 B/op	     117 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   60643	     19924 ns/op	      3988 payload-B	     50191 req/s	   23533 B/op	     117 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  103726	     10362 ns/op	     96502 req/s	    6468 B/op	      71 allocs/op
+PASS
+Round 4 previous
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   51506	     23637 ns/op	      3988 payload-B	     42306 req/s	   25226 B/op	     118 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   53142	     22035 ns/op	      3988 payload-B	     45383 req/s	   25005 B/op	     119 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  107671	     10666 ns/op	     93757 req/s	    6471 B/op	      71 allocs/op
+PASS
+Round 5 previous
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   49323	     22140 ns/op	      3988 payload-B	     45166 req/s	   24961 B/op	     118 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   54477	     22365 ns/op	      3988 payload-B	     44713 req/s	   24929 B/op	     119 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  103538	     10998 ns/op	     90929 req/s	    6469 B/op	      71 allocs/op
+PASS
+Round 5 current
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/OmniFlux-12         	   51114	     20926 ns/op	      3988 payload-B	     47788 req/s	   23819 B/op	     117 allocs/op
+BenchmarkChatDedicated/OmniFlux-12    	   58741	     19387 ns/op	      3988 payload-B	     51581 req/s	   23592 B/op	     117 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/OmniFlux-12         	  106269	     11940 ns/op	     83754 req/s	    6467 B/op	      71 allocs/op
+PASS
+Round 5 Gin
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatPOST/Gin-12     	   38556	     30757 ns/op	      3988 payload-B	     32513 req/s	   43254 B/op	     131 allocs/op
+BenchmarkChatDedicated/Gin-12         	   45870	     25974 ns/op	      3988 payload-B	     38500 req/s	   41873 B/op	     131 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkLoopback/96Clients/Gin-12         	  109474	     10742 ns/op	     93089 req/s	    6493 B/op	      72 allocs/op
+PASS

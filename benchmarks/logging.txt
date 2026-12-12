@@ -1,0 +1,42 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkAccess/Discard/Fluxlog            	 1206226	       286.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/Discard/Fluxlog            	 1254134	       289.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/Discard/Fluxlog            	 1000000	       324.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/Discard/Fluxlog-12         	 1764609	       197.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/Discard/Fluxlog-12         	 1834261	       200.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/Discard/Fluxlog-12         	 1849621	       197.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/Discard/Slog               	  447144	       855.9 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/Discard/Slog               	  457974	       852.8 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/Discard/Slog               	  448779	       897.6 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/Discard/Slog-12            	 1000000	       371.9 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/Discard/Slog-12            	 1287418	       277.1 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/Discard/Slog-12            	 1303041	       274.6 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/Discard/Gin                	  407989	      1006 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/Discard/Gin                	  413551	       971.0 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/Discard/Gin                	  418510	       979.7 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/Discard/Gin-12             	 1830973	       195.3 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/Discard/Gin-12             	 1839391	       204.6 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/Discard/Gin-12             	 1804500	       204.6 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/DevNull/Fluxlog            	  238837	      1480 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/DevNull/Fluxlog            	  233564	      1479 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/DevNull/Fluxlog            	  248638	      1474 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/DevNull/Fluxlog-12         	  167838	      2070 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/DevNull/Fluxlog-12         	  193081	      2030 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/DevNull/Fluxlog-12         	  177498	      2037 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAccess/DevNull/Slog               	  180942	      2016 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/DevNull/Slog               	  183663	      1993 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/DevNull/Slog               	  182920	      2014 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/DevNull/Slog-12            	  129882	      2641 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/DevNull/Slog-12            	  145635	      2626 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/DevNull/Slog-12            	  148951	      2636 ns/op	      48 B/op	       1 allocs/op
+BenchmarkAccess/DevNull/Gin                	  177678	      2135 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/DevNull/Gin                	  173487	      2198 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/DevNull/Gin                	  171652	      2172 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/DevNull/Gin-12             	  128684	      2790 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/DevNull/Gin-12             	  123561	      2794 ns/op	     232 B/op	      10 allocs/op
+BenchmarkAccess/DevNull/Gin-12             	  133521	      2831 ns/op	     232 B/op	      10 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	16.906s

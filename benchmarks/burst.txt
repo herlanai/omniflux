@@ -1,0 +1,27 @@
+=== RUN   TestConnectBurst
+round,clients,framework,success,refused,timeout,other
+1,384,OmniFlux,384,0,0,0
+    load_test.go:181: example connection error: Get "http://127.0.0.1:62532/json/42": read tcp 127.0.0.1:62866->127.0.0.1:62532: read: connection reset by peer
+1,384,Gin,245,0,0,139
+    load_test.go:181: example connection error: Get "http://127.0.0.1:62923/json/42": read tcp 127.0.0.1:63518->127.0.0.1:62923: read: connection reset by peer
+1,768,OmniFlux,382,0,0,386
+    load_test.go:181: example connection error: Get "http://127.0.0.1:63707/json/42": read tcp 127.0.0.1:63973->127.0.0.1:63707: read: connection reset by peer
+1,768,Gin,626,0,0,142
+    load_test.go:181: example connection error: Get "http://127.0.0.1:64488/json/42": read tcp 127.0.0.1:64872->127.0.0.1:64488: read: connection reset by peer
+2,384,Gin,159,0,0,225
+    load_test.go:181: example connection error: Get "http://127.0.0.1:64881/json/42": read tcp 127.0.0.1:65096->127.0.0.1:64881: read: connection reset by peer
+2,384,OmniFlux,356,0,0,28
+    load_test.go:181: example connection error: Get "http://127.0.0.1:65279/json/42": read tcp 127.0.0.1:49592->127.0.0.1:65279: read: connection reset by peer
+2,768,Gin,318,0,0,450
+    load_test.go:181: example connection error: Get "http://127.0.0.1:49678/json/42": read tcp 127.0.0.1:49972->127.0.0.1:49678: read: connection reset by peer
+2,768,OmniFlux,495,0,0,273
+3,384,OmniFlux,384,0,0,0
+    load_test.go:181: example connection error: Get "http://127.0.0.1:50841/json/42": read tcp 127.0.0.1:51159->127.0.0.1:50841: read: connection reset by peer
+3,384,Gin,236,0,0,148
+    load_test.go:181: example connection error: Get "http://127.0.0.1:51227/json/42": read tcp 127.0.0.1:51940->127.0.0.1:51227: read: connection reset by peer
+3,768,OmniFlux,193,0,0,575
+    load_test.go:181: example connection error: Get "http://127.0.0.1:52005/json/42": read tcp 127.0.0.1:52551->127.0.0.1:52005: read: connection reset by peer
+3,768,Gin,597,0,0,171
+--- PASS: TestConnectBurst (0.29s)
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	0.556s

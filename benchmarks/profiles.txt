@@ -1,0 +1,218 @@
+### base.test get.cpu
+File: base.test
+Type: cpu
+Time: 2026-12-12 22:01:04 CST
+Duration: 4.91s, Total samples = 38.10s (776.71%)
+Showing nodes accounting for 36.62s, 96.12% of 38.10s total
+Dropped 294 nodes (cum <= 0.19s)
+Showing top 12 nodes out of 92
+      flat  flat%   sum%        cum   cum%
+    30.10s 79.00% 79.00%     30.14s 79.11%  syscall.syscall
+     2.41s  6.33% 85.33%      2.41s  6.33%  runtime.usleep
+     1.67s  4.38% 89.71%      1.67s  4.38%  runtime.kevent
+     1.25s  3.28% 92.99%      1.25s  3.28%  runtime.pthread_cond_wait
+     0.70s  1.84% 94.83%      0.70s  1.84%  runtime.pthread_cond_signal
+     0.27s  0.71% 95.54%      0.27s  0.71%  runtime.pthread_kill
+     0.11s  0.29% 95.83%      0.38s     1%  runtime.scanobject
+     0.03s 0.079% 95.91%     15.08s 39.58%  bufio.(*Reader).Peek
+     0.02s 0.052% 95.96%      0.47s  1.23%  internal/sync.(*Mutex).Unlock
+     0.02s 0.052% 96.01%      2.02s  5.30%  runtime.lock2
+     0.02s 0.052% 96.06%      0.87s  2.28%  runtime.runqgrab
+     0.02s 0.052% 96.12%      0.90s  2.36%  runtime.stealWork
+### base.test chat.cpu
+File: base.test
+Type: cpu
+Time: 2026-12-12 22:00:59 CST
+Duration: 4.71s, Total samples = 36.62s (777.94%)
+Showing nodes accounting for 34.84s, 95.14% of 36.62s total
+Dropped 368 nodes (cum <= 0.18s)
+Showing top 12 nodes out of 113
+      flat  flat%   sum%        cum   cum%
+    28.91s 78.95% 78.95%     28.92s 78.97%  syscall.syscall
+     2.10s  5.73% 84.68%      2.10s  5.73%  runtime.usleep
+     1.37s  3.74% 88.42%      1.37s  3.74%  runtime.kevent
+     0.87s  2.38% 90.80%      0.87s  2.38%  runtime.pthread_cond_wait
+     0.84s  2.29% 93.09%      0.84s  2.29%  runtime.madvise
+     0.32s  0.87% 93.97%      0.32s  0.87%  runtime.pthread_cond_signal
+     0.32s  0.87% 94.84%      0.32s  0.87%  runtime.pthread_kill
+     0.04s  0.11% 94.95%      0.19s  0.52%  runtime.(*sweepLocked).sweep
+     0.03s 0.082% 95.03%      0.66s  1.80%  runtime.gcDrain
+     0.02s 0.055% 95.08%      1.45s  3.96%  runtime.lock2
+     0.01s 0.027% 95.11%      7.81s 21.33%  bufio.(*Reader).Read
+     0.01s 0.027% 95.14%     16.05s 43.83%  internal/poll.(*FD).Write
+### base.test route.cpu
+File: base.test
+Type: cpu
+Time: 2026-12-12 22:01:09 CST
+Duration: 3.53s, Total samples = 3190ms (90.32%)
+Showing nodes accounting for 2750ms, 86.21% of 3190ms total
+Dropped 15 nodes (cum <= 15.95ms)
+Showing top 12 nodes out of 42
+      flat  flat%   sum%        cum   cum%
+     780ms 24.45% 24.45%      780ms 24.45%  internal/bytealg.IndexByteString
+     410ms 12.85% 37.30%     1180ms 36.99%  github.com/herlanai/omniflux.(*branch).find
+     410ms 12.85% 50.16%      760ms 23.82%  runtime.mapaccess1_faststr
+     220ms  6.90% 57.05%      570ms 17.87%  github.com/herlanai/omniflux.Context.Path
+     180ms  5.64% 62.70%     1020ms 31.97%  github.com/herlanai/omniflux.Route.func1.1
+     160ms  5.02% 67.71%      200ms  6.27%  internal/runtime/maps.(*Map).getWithoutKeySmallFastStr
+     140ms  4.39% 72.10%      140ms  4.39%  runtime.memequal
+     100ms  3.13% 75.24%      140ms  4.39%  github.com/herlanai/omniflux.Reply.write
+     100ms  3.13% 78.37%      260ms  8.15%  github.com/herlanai/omniflux.field.read
+      90ms  2.82% 81.19%      660ms 20.69%  github.com/herlanai/omniflux/benchmarks.routers.func7
+      80ms  2.51% 83.70%       80ms  2.51%  aeshashbody
+      80ms  2.51% 86.21%       80ms  2.51%  runtime.pthread_cond_signal
+### base.test chat.mem
+File: base.test
+Type: alloc_space
+Time: 2026-12-12 22:01:04 CST
+Showing nodes accounting for 11.10GB, 88.12% of 12.59GB total
+Dropped 137 nodes (cum <= 0.06GB)
+Showing top 12 nodes out of 75
+      flat  flat%   sum%        cum   cum%
+    3.10GB 24.59% 24.59%     3.10GB 24.59%  github.com/bytedance/sonic/internal/decoder/optdec.init.func1
+    2.94GB 23.36% 47.95%     2.94GB 23.36%  io.ReadAll
+    1.20GB  9.52% 57.47%     1.20GB  9.52%  bytes.growSlice
+    0.99GB  7.83% 65.30%     1.13GB  8.98%  github.com/bytedance/sonic/internal/encoder.Encode
+    0.97GB  7.72% 73.03%     5.17GB 41.03%  github.com/bytedance/sonic.frozenConfig.Unmarshal
+    0.78GB  6.16% 79.19%     0.78GB  6.16%  github.com/bytedance/sonic/internal/decoder/optdec.Node.AsStr
+    0.28GB  2.25% 81.44%     0.28GB  2.25%  github.com/bytedance/sonic/internal/rt.MakeSlice
+    0.25GB  1.97% 83.40%     0.25GB  2.01%  net/textproto.readMIMEHeader
+    0.18GB  1.47% 84.87%     0.18GB  1.47%  net/http.Header.Clone
+    0.16GB  1.30% 86.16%     0.16GB  1.30%  net/textproto.MIMEHeader.Set
+    0.13GB  1.03% 87.19%     0.13GB  1.03%  github.com/bytedance/sonic/internal/encoder/vars.init.func1
+    0.12GB  0.93% 88.12%     0.15GB  1.20%  net/http.NewRequestWithContext
+### updated.test handler.cpu
+File: updated.test
+Type: cpu
+Time: 2026-12-12 22:04:09 CST
+Duration: 2.52s, Total samples = 2630ms (104.29%)
+Showing nodes accounting for 2230ms, 84.79% of 2630ms total
+Dropped 42 nodes (cum <= 13.15ms)
+Showing top 12 nodes out of 127
+      flat  flat%   sum%        cum   cum%
+     860ms 32.70% 32.70%      860ms 32.70%  runtime.kevent
+     390ms 14.83% 47.53%      390ms 14.83%  runtime.madvise
+     320ms 12.17% 59.70%      320ms 12.17%  runtime.pthread_cond_wait
+     160ms  6.08% 65.78%      160ms  6.08%  runtime.pthread_cond_signal
+     110ms  4.18% 69.96%      110ms  4.18%  github.com/bytedance/sonic/internal/native/neon.__validate_utf8_fast_entry__
+     100ms  3.80% 73.76%      100ms  3.80%  runtime.pthread_kill
+      70ms  2.66% 76.43%       70ms  2.66%  github.com/bytedance/sonic/internal/native/neon.__parse_with_padding_entry__
+      60ms  2.28% 78.71%      210ms  7.98%  github.com/bytedance/sonic/internal/encoder/vm.Execute
+      50ms  1.90% 80.61%       50ms  1.90%  github.com/bytedance/sonic/internal/native/neon.__quote_entry__
+      40ms  1.52% 82.13%      120ms  4.56%  github.com/bytedance/sonic/internal/encoder/alg.Quote
+      40ms  1.52% 83.65%       40ms  1.52%  runtime.usleep
+      30ms  1.14% 84.79%       80ms  3.04%  github.com/bytedance/sonic/internal/native/neon.__quote
+### updated.test handler.mem
+File: updated.test
+Type: alloc_space
+Time: 2026-12-12 22:04:12 CST
+Showing nodes accounting for 3911.30MB, 98.87% of 3956.12MB total
+Dropped 68 nodes (cum <= 19.78MB)
+Showing top 12 nodes out of 36
+      flat  flat%   sum%        cum   cum%
+  855.17MB 21.62% 21.62%   855.17MB 21.62%  github.com/bytedance/sonic/internal/decoder/optdec.init.func1
+  822.30MB 20.79% 42.40%   822.30MB 20.79%  bytes.growSlice
+  702.24MB 17.75% 60.15%   702.24MB 17.75%  github.com/bytedance/gopkg/lang/dirtmake.Bytes
+  652.54MB 16.49% 76.65%  2295.52MB 58.02%  github.com/bytedance/sonic.frozenConfig.Unmarshal
+  566.05MB 14.31% 90.96%   566.05MB 14.31%  github.com/bytedance/sonic/internal/decoder/optdec.Node.AsStr
+  191.21MB  4.83% 95.79%   191.21MB  4.83%  github.com/bytedance/sonic/internal/rt.MakeSlice
+   76.29MB  1.93% 97.72%    76.29MB  1.93%  github.com/bytedance/sonic/internal/encoder/vars.init.func1
+      20MB  0.51% 98.22%  3934.36MB 99.45%  github.com/herlanai/omniflux.AcceptJSON[go.shape.struct { Model string "json:\"model\""; Messages []github.com/herlanai/omniflux/benchmarks.message "json:\"
+      13MB  0.33% 98.55%  1635.47MB 41.34%  github.com/bytedance/sonic/internal/decoder/optdec.Decode
+       9MB  0.23% 98.78%   766.26MB 19.37%  github.com/bytedance/sonic/internal/decoder/optdec.(*ptrDecoder).FromDom
+    3.50MB 0.088% 98.87%    80.79MB  2.04%  github.com/bytedance/sonic/internal/encoder.encodeInto
+         0     0% 98.87%   822.30MB 20.79%  bytes.(*Buffer).Grow (inline)
+### optimized.test final.cpu
+File: optimized.test
+Type: cpu
+Time: 2026-12-12 22:06:38 CST
+Duration: 4.34s, Total samples = 4130ms (95.10%)
+Showing nodes accounting for 3240ms, 78.45% of 4130ms total
+Dropped 83 nodes (cum <= 20.65ms)
+Showing top 12 nodes out of 99
+      flat  flat%   sum%        cum   cum%
+     640ms 15.50% 15.50%      640ms 15.50%  github.com/bytedance/sonic/internal/native/neon.__validate_utf8_fast_entry__
+     450ms 10.90% 26.39%     1160ms 28.09%  github.com/bytedance/sonic/internal/encoder/vm.Execute
+     450ms 10.90% 37.29%      450ms 10.90%  github.com/bytedance/sonic/internal/native/neon.__parse_with_padding_entry__
+     410ms  9.93% 47.22%      410ms  9.93%  runtime.madvise
+     330ms  7.99% 55.21%      630ms 15.25%  github.com/bytedance/sonic/internal/encoder/alg.Quote
+     250ms  6.05% 61.26%      250ms  6.05%  runtime.kevent
+     160ms  3.87% 65.13%      160ms  3.87%  github.com/bytedance/sonic/internal/native/neon.__quote_entry__
+     140ms  3.39% 68.52%      300ms  7.26%  github.com/bytedance/sonic/internal/native/neon.__quote
+     140ms  3.39% 71.91%      140ms  3.39%  runtime.memmove
+     130ms  3.15% 75.06%      170ms  4.12%  internal/runtime/maps.(*Map).getWithoutKeySmallFastStr
+      90ms  2.18% 77.24%       90ms  2.18%  internal/bytealg.IndexByteString
+      50ms  1.21% 78.45%      490ms 11.86%  github.com/bytedance/sonic/internal/decoder/optdec.(*sliceDecoder).FromDom
+### optimized.test final.mem
+File: optimized.test
+Type: alloc_space
+Time: 2026-12-12 22:06:42 CST
+Showing nodes accounting for 2644.53MB, 98.65% of 2680.75MB total
+Dropped 79 nodes (cum <= 13.40MB)
+Showing top 12 nodes out of 30
+      flat  flat%   sum%        cum   cum%
+ 1446.13MB 53.95% 53.95%  1446.13MB 53.95%  bytes.(*Buffer).String (inline)
+  594.45MB 22.17% 76.12%   594.45MB 22.17%  github.com/bytedance/sonic/internal/decoder/optdec.init.func1
+  423.46MB 15.80% 91.92%   423.46MB 15.80%  github.com/bytedance/sonic/internal/rt.MakeSlice
+   44.98MB  1.68% 93.59%    44.98MB  1.68%  github.com/bytedance/sonic/internal/encoder/vars.init.func1
+      38MB  1.42% 95.01%  2649.60MB 98.84%  github.com/herlanai/omniflux.AcceptJSON[go.shape.struct { Model string "json:\"model\""; Messages []github.com/herlanai/omniflux/benchmarks.message "json:\"
+   29.50MB  1.10% 96.11%    29.50MB  1.10%  github.com/herlanai/omniflux.Operation[go.shape.struct { Model string "json:\"model\""; Messages []github.com/herlanai/omniflux/benchmarks.message "json:\"m
+      24MB   0.9% 97.01%       24MB   0.9%  net/http.MaxBytesReader
+      20MB  0.75% 97.75%  1056.46MB 39.41%  github.com/bytedance/sonic/internal/decoder/optdec.Decode
+      17MB  0.63% 98.39%   440.46MB 16.43%  github.com/bytedance/sonic/internal/decoder/optdec.(*ptrDecoder).FromDom
+       7MB  0.26% 98.65%    57.49MB  2.14%  github.com/bytedance/sonic/internal/encoder.encodeInto
+         0     0% 98.65%  1069.46MB 39.89%  github.com/bytedance/sonic.frozenConfig.UnmarshalFromString
+         0     0% 98.65%  1056.46MB 39.41%  github.com/bytedance/sonic/internal/decoder/api.(*Decoder).Decode
+### segment.test seg.cpu
+File: segment.test
+Type: cpu
+Time: 2026-12-12 22:31:46 CST
+Duration: 4.71s, Total samples = 33.94s (720.76%)
+Showing nodes accounting for 26.06s, 76.78% of 33.94s total
+Dropped 351 nodes (cum <= 0.17s)
+Showing top 18 nodes out of 143
+      flat  flat%   sum%        cum   cum%
+    26.06s 76.78% 76.78%     26.07s 76.81%  syscall.rawsyscalln
+         0     0% 76.78%     26.07s 76.81%  syscall.syscalln
+         0     0% 76.78%     26.06s 76.78%  syscall.syscall
+         0     0% 76.78%     26.04s 76.72%  internal/poll.ignoringEINTRIO (inline)
+         0     0% 76.78%     13.20s 38.89%  net.(*conn).Read
+         0     0% 76.78%     13.09s 38.57%  internal/poll.(*FD).Read
+         0     0% 76.78%     13.09s 38.57%  net.(*netFD).Read
+         0     0% 76.78%     13.08s 38.54%  syscall.Read (inline)
+         0     0% 76.78%     13.08s 38.54%  syscall.read
+         0     0% 76.78%     12.99s 38.27%  net/http.(*conn).serve
+         0     0% 76.78%     12.96s 38.19%  internal/poll.(*FD).Write
+         0     0% 76.78%     12.96s 38.19%  net.(*conn).Write
+         0     0% 76.78%     12.96s 38.19%  net.(*netFD).Write
+         0     0% 76.78%     12.96s 38.19%  syscall.Write (inline)
+         0     0% 76.78%     12.96s 38.19%  syscall.write
+         0     0% 76.78%     10.73s 31.61%  bufio.(*Writer).Flush
+         0     0% 76.78%      7.87s 23.19%  github.com/herlanai/omniflux.(*Service).ServeHTTP
+         0     0% 76.78%      7.87s 23.19%  github.com/herlanai/omniflux.AcceptJSON[go.shape.struct { Model string "json:\"model\""; Messages []github.com/herlanai/omniflux/benchmarks.message "json:\"messages\"
+### segment.test seg.mutex
+File: segment.test
+Type: delay
+Time: 2026-12-12 22:31:51 CST
+Showing nodes accounting for 25.50s, 99.37% of 25.66s total
+Dropped 382 nodes (cum <= 0.13s)
+Showing top 18 nodes out of 103
+      flat  flat%   sum%        cum   cum%
+    20.57s 80.16% 80.16%     20.61s 80.34%  sync.(*Mutex).Unlock (partial-inline)
+         0     0% 80.16%     16.98s 66.19%  net/http.(*persistConn).readLoop
+         0     0% 80.16%     16.63s 64.84%  net/http.(*Transport).dialConn.gowrap2
+         0     0% 80.16%     16.54s 64.48%  net/http.(*Transport).tryPutIdleConn
+         0     0% 80.16%     16.54s 64.47%  net/http.(*persistConn).readLoop.func2
+         0     0% 80.16%     16.54s 64.47%  net/http.(*persistConn).readLoop.func5 (inline)
+         0     0% 80.16%     16.52s 64.38%  runtime.deferreturn
+     4.93s 19.21% 99.37%      4.93s 19.21%  runtime.unlock (partial-inline)
+         0     0% 99.37%      3.73s 14.52%  github.com/herlanai/omniflux/benchmarks.BenchmarkChatPOST.func3.1
+         0     0% 99.37%      3.73s 14.52%  testing.(*B).RunParallel.func1
+         0     0% 99.37%      3.58s 13.97%  net/http.(*Client).Post
+         0     0% 99.37%      3.57s 13.93%  net/http.(*Client).Do (inline)
+         0     0% 99.37%      3.57s 13.93%  net/http.(*Client).do
+         0     0% 99.37%      3.57s 13.91%  net/http.(*Client).send
+         0     0% 99.37%      3.57s 13.91%  net/http.send
+         0     0% 99.37%      3.51s 13.68%  net/http.(*Transport).RoundTrip
+         0     0% 99.37%      3.51s 13.68%  net/http.(*Transport).roundTrip
+         0     0% 99.37%      3.39s 13.21%  net/http.(*Transport).getConn

@@ -1,0 +1,167 @@
+package mcpflux_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	flux "github.com/herlanai/omniflux"
+	"github.com/herlanai/omniflux/mcpflux"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type args struct {
+	Name string `json:"name"`
+}
+type result struct {
+	Replica string `json:"replica"`
+	Name    string `json:"name"`
+}
+
+func app(replica string, stateful bool) http.Handler {
+	s := mcpflux.New("test", "1.0.0")
+	echo := flux.Define("echo", "Echo a name", func(ctx context.Context, a args) (result, error) {
+		c := flux.FromContext(ctx)
+		if c.Operation() != "echo" {
+			return result{}, errors.New("missing operation name")
+		}
+		switch c.Transport() {
+		case flux.Web:
+			if c.Pattern() != "POST /api/echo" {
+				return result{}, errors.New("missing HTTP pattern")
+			}
+		case flux.MCP:
+			if c.RequestID() != "agent-request" || c.Request != nil {
+				return result{}, errors.New("missing MCP metadata")
+			}
+		default:
+			return result{}, errors.New("unexpected transport")
+		}
+		switch a.Name {
+		case "fail":
+			return result{}, errors.New("private")
+		case "panic":
+			panic("private")
+		}
+		return result{replica, a.Name}, nil
+	}).Check(func(_ context.Context, a args) error {
+		if a.Name == "" {
+			return flux.InvalidInput("empty name")
+		}
+		return nil
+	})
+	webOnly := flux.Define("web_only", "Only reachable over HTTP", func(_ context.Context, a args) (args, error) { return a, nil })
+	mcpflux.Publish(s, echo)
+	stream := mcpflux.Streamable("/mcp", s, mcpflux.Options{
+		Stateful:       stateful,
+		AllowedOrigins: []string{"https://trusted.example"},
+		MaxBodyBytes:   4096,
+	})
+	return flux.Recover(flux.Compile(
+		flux.Scope("/api", flux.AcceptJSON("/echo", echo), flux.AcceptJSON("/only", webOnly)).Through(flux.MaxBody(128)),
+		stream,
+	))
+}
+
+func TestHTTPBinding(t *testing.T) {
+	h := app("one", false)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/only", strings.NewReader(`{"name":"A"}`)))
+	if w.Code != 200 || w.Body.String() != `{"name":"A"}` {
+		t.Fatal(w)
+	}
+	for input, status := range map[string]int{
+		`{"name":"ok"}`: 200, `{"name":""}`: 400, `{"name":"fail"}`: 500,
+		`{"name":"panic"}`: 500, `null`: 400, `{"name":"ok","unknown":true}`: 400,
+		`{"name":"` + strings.Repeat("x", 128) + `"}`: 413,
+	} {
+		r := httptest.NewRequest("POST", "/api/echo", strings.NewReader(input))
+		r.ContentLength = -1
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != status || strings.Contains(w.Body.String(), "private") {
+			t.Errorf("%s: %d %s", input, w.Code, w.Body.String())
+		}
+		if status == 200 && w.Body.String() != `{"replica":"one","name":"ok"}` {
+			t.Fatal(w.Body.String())
+		}
+	}
+}
+
+func TestOrigin(t *testing.T) {
+	h := app("one", false)
+	for _, method := range []string{"POST", "GET", "DELETE"} {
+		for _, origins := range [][]string{{"null"}, {"https://trusted.example.evil"}, {"https://trusted.example", "https://other.example"}, {""}, {"https://trusted.example"}} {
+			r := httptest.NewRequest(method, "/mcp", nil)
+			r.Header["Origin"] = origins
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if (w.Code == 403) != (len(origins) != 1 || origins[0] != "https://trusted.example") {
+				t.Errorf("%s %q: %d", method, origins, w.Code)
+			}
+		}
+	}
+}
+
+func TestAgent(t *testing.T) {
+	for _, mode := range []string{"stateless", "stateful"} {
+		t.Run(mode, func(t *testing.T) {
+			stateful := mode == "stateful"
+			first, second := app("one", stateful), app("two", stateful)
+			var moved atomic.Bool
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				r.Header.Set("X-Request-ID", "agent-request")
+				if moved.Load() {
+					second.ServeHTTP(w, r)
+				} else {
+					first.ServeHTTP(w, r)
+				}
+			}))
+			defer server.Close()
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			client := mcp.NewClient(&mcp.Implementation{Name: "agent", Version: "1.0.0"}, nil)
+			session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: server.URL + "/mcp", DisableStandaloneSSE: true}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer session.Close()
+			list, err := session.ListTools(ctx, nil)
+			if err != nil || len(list.Tools) != 1 || list.Tools[0].Name != "echo" || list.Tools[0].InputSchema == nil {
+				t.Fatalf("tools: %v %v", list, err)
+			}
+			moved.Store(!stateful)
+			call := func(name string) (*mcp.CallToolResult, error) {
+				return session.CallTool(ctx, &mcp.CallToolParams{Name: "echo", Arguments: args{name}})
+			}
+			for _, bad := range []string{"", "fail", "panic"} {
+				res, err := call(bad)
+				data, _ := json.Marshal(res)
+				unexpectedSuccess := err == nil && (res == nil || !res.IsError)
+				leaked := strings.Contains(string(data), "private") || (err != nil && strings.Contains(err.Error(), "private"))
+				if unexpectedSuccess || leaked {
+					t.Fatalf("unhandled error: %s %v", data, err)
+				}
+			}
+			res, err := call("Ada")
+			if err != nil || res.IsError {
+				t.Fatalf("call: %v %v", res, err)
+			}
+			var got result
+			data, _ := json.Marshal(res.StructuredContent)
+			want := "one"
+			if !stateful {
+				want = "two"
+			}
+			if json.Unmarshal(data, &got) != nil || got != (result{want, "Ada"}) {
+				t.Fatalf("unexpected output %s", data)
+			}
+		})
+	}
+}

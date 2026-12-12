@@ -1,0 +1,66 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/Static/OmniFlux-12         	35952003	        30.47 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/OmniFlux-12         	39777026	        30.39 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/OmniFlux-12         	39371155	        30.43 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/OmniFlux-12         	39681501	        30.28 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/OmniFlux-12         	40092658	        30.53 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	32433235	        37.22 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	32425494	        37.28 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	32396497	        37.11 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	32475916	        37.02 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	32655133	        37.20 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	26200682	        46.86 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	25870083	        45.84 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	25769896	        45.58 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	25687634	        45.36 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	26530671	        45.23 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	23813263	        50.17 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	24013707	        50.29 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	23899621	        50.44 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	23791920	        50.44 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	23691223	        50.86 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	13047313	        94.08 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	13056487	        91.83 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	13027453	        94.65 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	13229882	        91.96 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	12955598	        94.76 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	24898051	        48.44 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	24623466	        48.30 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	24930510	        48.29 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	24873580	        48.26 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	24926668	        48.21 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 7447747	       163.1 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 7294854	       166.0 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 7329880	       163.0 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 7385768	       163.3 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 7291656	       162.9 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 6608083	       180.6 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 6623572	       181.1 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 6657705	       179.5 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 6681763	       181.8 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 6663405	       178.4 ns/op	      48 B/op	       3 allocs/op
+BenchmarkLoopback/12Clients/OmniFlux-12    	   75889	     15074 ns/op	     66339 req/s	    6356 B/op	      69 allocs/op
+BenchmarkLoopback/12Clients/OmniFlux-12    	   80574	     14926 ns/op	     66995 req/s	    6360 B/op	      69 allocs/op
+BenchmarkLoopback/12Clients/OmniFlux-12    	   78614	     14991 ns/op	     66709 req/s	    6352 B/op	      69 allocs/op
+BenchmarkLoopback/12Clients/OmniFlux-12    	   79675	     15034 ns/op	     66515 req/s	    6361 B/op	      69 allocs/op
+BenchmarkLoopback/12Clients/OmniFlux-12    	   79621	     14958 ns/op	     66855 req/s	    6352 B/op	      69 allocs/op
+BenchmarkLoopback/12Clients/Gin-12         	   79358	     15258 ns/op	     65539 req/s	    6379 B/op	      70 allocs/op
+BenchmarkLoopback/12Clients/Gin-12         	   81709	     15024 ns/op	     66559 req/s	    6377 B/op	      70 allocs/op
+BenchmarkLoopback/12Clients/Gin-12         	   80139	     16183 ns/op	     61792 req/s	    6382 B/op	      70 allocs/op
+BenchmarkLoopback/12Clients/Gin-12         	   79195	     15139 ns/op	     66054 req/s	    6382 B/op	      70 allocs/op
+BenchmarkLoopback/12Clients/Gin-12         	   78787	     14818 ns/op	     67486 req/s	    6373 B/op	      70 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12    	  111588	     10367 ns/op	     96460 req/s	    6312 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12    	  109759	     10247 ns/op	     97589 req/s	    6312 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12    	  111643	     10136 ns/op	     98660 req/s	    6309 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12    	  113686	     10240 ns/op	     97657 req/s	    6312 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/OmniFlux-12    	  111394	     10144 ns/op	     98581 req/s	    6310 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/Gin-12         	  111315	     10292 ns/op	     97165 req/s	    6319 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/Gin-12         	  107446	     10192 ns/op	     98120 req/s	    6318 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/Gin-12         	  112189	     10369 ns/op	     96445 req/s	    6320 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/Gin-12         	  106376	     10661 ns/op	     93802 req/s	    6321 B/op	      69 allocs/op
+BenchmarkLoopback/96Clients/Gin-12         	  115552	     10415 ns/op	     96017 req/s	    6320 B/op	      69 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	77.814s

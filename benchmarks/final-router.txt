@@ -1,0 +1,29 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkRouter/Static/OmniFlux-12         	19563754	        18.26 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/OmniFlux-12         	19845052	        18.13 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/OmniFlux-12         	19592547	        18.01 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	 9313094	        38.60 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	 9327249	        38.39 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Static/Gin-12              	 9439042	        38.41 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	13532074	        26.30 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	13682576	        26.67 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/OmniFlux-12          	13663470	        26.35 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	 7243436	        49.93 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	 7254024	        49.64 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Param/Gin-12               	 7212801	        49.90 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	 7733086	        47.49 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	 7782044	        50.98 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/OmniFlux-12          	 7565534	        47.25 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	 7804130	        45.27 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	 7999384	        45.11 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/Multi/Gin-12               	 8031217	        45.00 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 2656041	       132.1 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 2712493	       131.2 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/OmniFlux-12           	 2808506	       130.8 ns/op	      48 B/op	       3 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 1242583	       286.7 ns/op	      64 B/op	       4 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 1247919	       299.3 ns/op	      64 B/op	       4 allocs/op
+BenchmarkRouter/JSON/Gin-12                	 1232592	       288.4 ns/op	      64 B/op	       4 allocs/op
+PASS

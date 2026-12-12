@@ -1,0 +1,146 @@
+# OmniFlux
+
+一份 Go 业务操作，可以在进程内直接调用，也可以按需发布为 HTTP 接口或 MCP 工具。
+
+```go
+hello := flux.Define("greet", "Greet someone by name", greet).Check(validate)
+
+tools := mcpflux.New("hello", "0.1.0")
+mcpflux.Publish(tools, hello)
+
+app := flux.Compile(
+    flux.AcceptJSON("/v1/greet", hello).Through(flux.MaxBody(1 << 20)),
+    mcpflux.Streamable("/agent/mcp", tools, mcpflux.Options{}),
+)
+```
+
+这里的 `flux` 是 `github.com/herlanai/omniflux` 的导入别名。HTTP 传输使用 Go 标准库，JSON 编解码使用 [Omnic v0.1.3](https://github.com/herlanai/omnic/tree/v0.1.3)。可选的 [mcpflux](mcpflux/mcp.go) 适配层使用[官方 Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1。
+
+[设计与部署](docs/architecture.md) · [完整服务](examples/hello/main.go) · [智能体客户端](examples/agent/main.go) · [性能报告](benchmarks/README.md)
+
+## 本地体验
+
+模块最低版本为 Go 1.25，开发、CI 和容器构建使用 Go 1.27.5。在仓库根目录启动服务，默认只监听 127.0.0.1。
+
+```bash
+go run ./examples/hello
+```
+
+在另一个终端分别通过 REST 和 MCP 调用同一个函数。
+
+```bash
+curl -sS http://127.0.0.1:8080/v1/greet \
+  -H 'Content-Type: application/json' -d '{"name":"Ada"}'
+go run ./examples/agent -name Ada
+```
+
+两个入口均返回 `{"message":"Hello, Ada!"}`。示例客户端执行工具发现和调用，不连接大模型。支持 Streamable HTTP 的客户端可连接 `http://127.0.0.1:8080/agent/mcp`。本地 stdio 客户端可启动 `go run ./examples/hello -stdio`，将工作目录设为仓库根目录。
+
+示例只提供公开的问候操作，未配置用户认证。不要将它直接暴露到公网。默认拒绝所有带 Origin 的 MCP 请求。浏览器接入、身份验证和工具授权见[部署约定](docs/architecture.md)。
+
+## 定义操作
+
+业务代码接收标准 context 和具体输入类型，返回结果和错误。输入校验写在操作上，所有入口共享。下面是开头示例所用的函数。
+
+```go
+type input struct {
+    Name string `json:"name" jsonschema:"Name of the person to greet"`
+}
+
+type output struct {
+    Message string `json:"message"`
+}
+
+func validate(_ context.Context, in input) error {
+    if strings.TrimSpace(in.Name) == "" {
+        return flux.InvalidInput("name is required")
+    }
+    return nil
+}
+
+func greet(_ context.Context, in input) (output, error) {
+    return output{Message: "Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
+}
+```
+
+本地调用 `hello.Call(ctx, input{Name: "Ada"})` 无需启动网络服务。调用 `Check` 会返回一个带新规则的操作，原值保持不变。给操作绑定 HTTP 路径不会把它加入 MCP 工具列表，只有显式 `Publish` 的操作才会被该服务器公开。
+
+## 请求上下文
+
+普通路由直接接收 `flux.Context`，它实现了 Go 的 `context.Context`。可以直接传给数据库、下游 HTTP 请求和 `context.WithTimeout`。早期使用的 `flux.Input` 保留为类型别名。
+
+业务函数与校验函数仍接收标准 `context.Context`，使用 `flux.FromContext(ctx)` 读取当前调用的信息。原生 `flux.HTTP` 处理器使用 `flux.FromContext(r.Context())`。示例中可以这样记录调用来源：
+
+```go
+func greet(ctx context.Context, in input) (output, error) {
+    call := flux.FromContext(ctx)
+    slog.InfoContext(ctx, "greet", "transport", call.Transport(),
+        "operation", call.Operation(), "request_id", call.RequestID())
+    return output{Message: "Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
+}
+```
+
+`Transport()` 区分 `flux.Web`、`flux.MCP` 和 `flux.Local`。HTTP 路由可以读取 `Pattern()`、`Path()`、`Query()` 和 `Request`。MCP 工具可以读取 SDK 提供的请求头。没有 HTTP 请求时 `Request` 为 nil。请求 ID 来自传入的 X-Request-ID，未提供时返回空字符串，不用于鉴权。
+
+## 组合 Web 服务
+
+```go
+func user(ctx flux.Context) map[string]string {
+    return map[string]string{"id": ctx.Path("id")}
+}
+
+func web() http.Handler {
+    users := flux.ServeJSON("GET /users/{id}", user)
+    api := flux.Scope("/v1", users).Through(flux.Capacity(256))
+    return flux.Around(flux.Compile(api), flux.AccessLog(nil), flux.Recover)
+}
+```
+
+成功时总是返回 200 JSON 的端点可用 `ServeJSON` 复用输出缓冲区。需要动态状态码或响应头时，用 `Route` 返回完整的 `Reply`。流式响应和升级连接可用 `flux.HTTP` 直接接入标准库处理器。路由声明可以复用到多个前缀下，`Compile` 会在启动时检查冲突并生成只读的 `Service`。
+
+| 任务 | 入口 |
+| --- | --- |
+| 声明能力、校验和本地调用 | Define、Check、Call |
+| 选择发布方式 | AcceptJSON、mcpflux.Publish、mcpflux.Streamable |
+| 组合路由与策略 | Route、ServeJSON、HTTP、Scope、Through、Compile、Around |
+| 获取请求数据 | Context、FromContext、Path、Query、Header、Decode |
+| 生成响应 | Empty、Text、JSON、XML、HTML、Bytes、Redirect |
+| 流式响应和静态资源 | Event、Files |
+| 运行与保护 | NewServer、Ready、Capacity、MaxBody、Recover、Observe、AccessLog |
+
+## 结构化日志
+
+导入 `github.com/herlanai/omniflux/fluxlog`，业务日志可以继续使用标准库 slog。
+
+```go
+logger := fluxlog.New(os.Stderr).With().Str("service", "orders").Logger()
+slog.SetDefault(fluxlog.Slog(logger))
+handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Recover)
+```
+
+每条请求输出一行 JSON，包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
+
+## 性能与限制
+
+在 Apple M2 Max 上使用 Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。客户端与服务端分进程，使用本机 HTTP/1.1 长连接，预热后请求小 JSON。以下是三轮中位数。
+
+| 并发 | 原 Route + JSON QPS | ServeJSON QPS | Gin QPS | ServeJSON P99 | Gin P99 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 96 | 97,370 | 98,497 | 97,619 | 4.401 ms | 4.565 ms |
+| 384 | 102,158 | 108,778 | 108,868 | 13.743 ms | 12.480 ms |
+| 768 | 106,529 | 107,413 | 106,304 | 26.396 ms | 22.725 ms |
+
+384 并发时相对原版的中位吞吐提高 6.5%。两框架的吞吐接近，768 并发时 OmniFlux 尾延迟更高。数据未达到 100 倍目标。详见[性能剖析、测试记录与复测方法](benchmarks/README.md)。
+
+## 验证
+
+```bash
+go doc .
+go doc ./mcpflux
+go vet ./...
+go test -race -cover ./...
+```
+
+集成测试使用临时回环端口和 stdio 子进程。性能测试放在[独立模块](benchmarks/README.md)。本版是一次破坏性重构，早期原型的路由和中间件接口已移除。已有的标准 HTTP 处理器可以通过 `flux.HTTP` 挂载，或用 `service.WithFallback(handler)` 接管未知路径。
+
+[容器构建](Dockerfile) · [三副本部署示例](deploy/kubernetes.yaml) · [MIT 许可证](LICENSE)

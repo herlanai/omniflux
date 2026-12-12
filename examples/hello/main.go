@@ -1,0 +1,81 @@
+// Command hello serves the same operation over HTTP, Streamable HTTP MCP
+// and, with -stdio, a local MCP subprocess transport.
+package main
+
+import (
+	"context"
+	"flag"
+	"log"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	flux "github.com/herlanai/omniflux"
+	"github.com/herlanai/omniflux/fluxlog"
+	"github.com/herlanai/omniflux/mcpflux"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type input struct {
+	Name string `json:"name" jsonschema:"Name of the person to greet"`
+}
+type output struct {
+	Message string `json:"message"`
+}
+
+func validate(_ context.Context, in input) error {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return flux.InvalidInput("name is required")
+	}
+	return nil
+}
+
+func greet(_ context.Context, in input) (output, error) {
+	return output{"Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
+}
+
+func main() {
+	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
+	stdio := flag.Bool("stdio", false, "serve MCP on standard input and output only")
+	delay := flag.Duration("drain", 0, "wait after becoming unready")
+	flag.Parse()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	hello := flux.Define("greet", "Greet someone by name", greet).Check(validate)
+	tools := mcpflux.New("omniflux-hello", "0.1.0")
+	mcpflux.Publish(tools, hello)
+	if *stdio {
+		if err := tools.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	srv := flux.NewServer(*addr)
+	srv.DrainDelay = *delay
+	srv.HTTP.ReadTimeout = 15 * time.Second
+	srv.HTTP.WriteTimeout = 30 * time.Second
+
+	api := flux.Scope("/v1",
+		flux.ServeJSON("GET /users/{id}", func(in flux.Context) map[string]string {
+			return map[string]string{"id": in.Path("id")}
+		}),
+		flux.AcceptJSON("/greet", hello),
+	).Through(flux.Capacity(256), flux.MaxBody(1<<20))
+	agent := mcpflux.Streamable("/agent/mcp", tools, mcpflux.Options{MaxBodyBytes: 1 << 20})
+	app := flux.Compile(
+		flux.Route("GET /livez", func(flux.Context) flux.Reply { return flux.Empty(http.StatusOK) }),
+		flux.Route("GET /readyz", srv.Ready),
+		api, agent.Through(flux.Capacity(64)),
+	)
+	logger := fluxlog.New(os.Stderr)
+	slog.SetDefault(fluxlog.Slog(logger))
+	slog.Info("listening", "address", *addr)
+	if err := srv.ListenAndServe(ctx, flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Recover)); err != nil {
+		log.Fatal(err)
+	}
+}

@@ -1,0 +1,26 @@
+=== RUN   TestConnectBurst
+round,clients,framework,success,refused,timeout,other
+1,384,OmniFlux,384,0,0,0
+1,384,Gin,384,0,0,0
+    load_test.go:181: example connection error: Get "http://127.0.0.1:56226/json/42": dial tcp 127.0.0.1:56226: connect: connection reset by peer
+1,768,OmniFlux,346,0,0,422
+    load_test.go:181: example connection error: Get "http://127.0.0.1:56996/json/42": read tcp 127.0.0.1:57342->127.0.0.1:56996: read: connection reset by peer
+1,768,Gin,542,0,0,226
+    load_test.go:181: example connection error: Get "http://127.0.0.1:57766/json/42": write tcp 127.0.0.1:58092->127.0.0.1:57766: write: broken pipe
+2,384,Gin,176,0,0,208
+2,384,OmniFlux,384,0,0,0
+    load_test.go:181: example connection error: Get "http://127.0.0.1:58547/json/42": read tcp 127.0.0.1:58958->127.0.0.1:58547: read: connection reset by peer
+2,768,Gin,360,0,0,408
+    load_test.go:181: example connection error: Get "http://127.0.0.1:59328/json/42": read tcp 127.0.0.1:59898->127.0.0.1:59328: read: connection reset by peer
+2,768,OmniFlux,538,0,0,230
+    load_test.go:181: example connection error: Get "http://127.0.0.1:60103/json/42": read tcp 127.0.0.1:60474->127.0.0.1:60103: read: connection reset by peer
+3,384,OmniFlux,138,0,0,246
+    load_test.go:181: example connection error: Get "http://127.0.0.1:60503/json/42": read tcp 127.0.0.1:60723->127.0.0.1:60503: read: connection reset by peer
+3,384,Gin,358,0,0,26
+    load_test.go:181: example connection error: Get "http://127.0.0.1:60896/json/42": read tcp 127.0.0.1:61117->127.0.0.1:60896: read: connection reset by peer
+3,768,OmniFlux,665,0,0,103
+    load_test.go:181: example connection error: Get "http://127.0.0.1:61684/json/42": read tcp 127.0.0.1:62418->127.0.0.1:61684: read: connection reset by peer
+3,768,Gin,166,0,0,602
+--- PASS: TestConnectBurst (0.29s)
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	0.838s

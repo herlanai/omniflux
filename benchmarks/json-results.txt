@@ -1,0 +1,42 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkJSON/Small/Encode/Std-12         	 4935528	        63.39 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Encode/Std-12         	 4923315	        61.67 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Encode/Std-12         	 4897555	        61.30 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Std-12         	  682826	       416.5 ns/op	    1008 B/op	      10 allocs/op
+BenchmarkJSON/Small/Decode/Std-12         	  727926	       416.6 ns/op	    1008 B/op	      10 allocs/op
+BenchmarkJSON/Small/Decode/Std-12         	  693915	       413.0 ns/op	    1008 B/op	      10 allocs/op
+BenchmarkJSON/Chat/Encode/Std-12          	   68947	      4381 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Encode/Std-12          	   68923	      4397 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Encode/Std-12          	   68978	      4414 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Std-12          	   12414	     24015 ns/op	   20344 B/op	      88 allocs/op
+BenchmarkJSON/Chat/Decode/Std-12          	   12511	     23910 ns/op	   20344 B/op	      88 allocs/op
+BenchmarkJSON/Chat/Decode/Std-12          	   12524	     23797 ns/op	   20344 B/op	      88 allocs/op
+BenchmarkJSON/Small/Encode/Sonic-12       	 1312933	       228.5 ns/op	      33 B/op	       2 allocs/op
+BenchmarkJSON/Small/Encode/Sonic-12       	 1300670	       229.3 ns/op	      32 B/op	       2 allocs/op
+BenchmarkJSON/Small/Encode/Sonic-12       	 1319457	       229.1 ns/op	      33 B/op	       2 allocs/op
+BenchmarkJSON/Small/Decode/Sonic-12       	 1395858	       212.8 ns/op	     183 B/op	       5 allocs/op
+BenchmarkJSON/Small/Decode/Sonic-12       	 1415734	       210.7 ns/op	     171 B/op	       5 allocs/op
+BenchmarkJSON/Small/Decode/Sonic-12       	 1420762	       208.3 ns/op	     169 B/op	       5 allocs/op
+BenchmarkJSON/Chat/Encode/Sonic-12        	   51424	      5927 ns/op	    4288 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Sonic-12        	   50134	      5927 ns/op	    4297 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Sonic-12        	   50509	      5944 ns/op	    4240 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Decode/Sonic-12        	   58994	      5255 ns/op	   10130 B/op	      71 allocs/op
+BenchmarkJSON/Chat/Decode/Sonic-12        	   56808	      5232 ns/op	   10003 B/op	      71 allocs/op
+BenchmarkJSON/Chat/Decode/Sonic-12        	   57448	      5304 ns/op	   10061 B/op	      71 allocs/op
+BenchmarkJSON/Small/Encode/Segment-12     	 8242738	        36.27 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Encode/Segment-12     	 8297338	        35.86 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Encode/Segment-12     	 8359262	        35.98 ns/op	      16 B/op	       1 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12     	 5488344	        54.69 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12     	 5570680	        54.83 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Small/Decode/Segment-12     	 5506388	        54.72 ns/op	      18 B/op	       2 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12      	  145567	      2050 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12      	  145399	      2066 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Encode/Segment-12      	  144163	      2058 ns/op	    4098 B/op	       1 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12      	   95416	      3150 ns/op	    5696 B/op	      69 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12      	   96436	      3122 ns/op	    5696 B/op	      69 allocs/op
+BenchmarkJSON/Chat/Decode/Segment-12      	   95886	      3103 ns/op	    5696 B/op	      69 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	15.806s

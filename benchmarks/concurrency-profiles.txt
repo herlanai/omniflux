@@ -1,0 +1,97 @@
+### before.test server.mutex
+File: before.test
+Type: delay
+Time: 2026-12-13 05:32:52 CST
+Showing nodes accounting for 5248.83ms, 99.76% of 5261.47ms total
+Dropped 213 nodes (cum <= 26.31ms)
+Showing top 12 nodes out of 49
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%  4146.91ms 78.82%  net/http.(*conn).serve
+         0     0%     0%  3941.14ms 74.91%  net/http.(*conn).setState
+         0     0%     0%  3939.99ms 74.88%  net/http/httptest.(*Server).wrap.func1
+ 3708.65ms 70.49% 70.49%  3888.07ms 73.90%  sync.(*Mutex).Unlock
+         0     0% 70.49%  3711.13ms 70.53%  net/http.(*Server).Serve.gowrap3
+         0     0% 70.49%  3586.83ms 68.17%  net/http/httptest.(*Server).wrap.func1.deferwrap1
+ 1540.18ms 29.27% 99.76%  1540.18ms 29.27%  runtime.unlock (partial-inline)
+         0     0% 99.76%   984.55ms 18.71%  runtime.mcall
+         0     0% 99.76%   963.60ms 18.31%  runtime.park_m
+         0     0% 99.76%   602.30ms 11.45%  runtime.schedule
+         0     0% 99.76%   592.86ms 11.27%  runtime.findRunnable
+         0     0% 99.76%   387.21ms  7.36%  runtime.parkunlock_c
+### base.test http/server.mutex
+File: base.test
+Type: delay
+Time: 2026-12-13 05:33:48 CST
+Showing nodes accounting for 1127.98ms, 96.78% of 1165.53ms total
+Dropped 124 nodes (cum <= 5.83ms)
+Showing top 12 nodes out of 102
+      flat  flat%   sum%        cum   cum%
+ 1127.98ms 96.78% 96.78%  1127.98ms 96.78%  runtime.unlock (partial-inline)
+         0     0% 96.78%   931.39ms 79.91%  runtime.mcall
+         0     0% 96.78%   913.27ms 78.36%  runtime.park_m
+         0     0% 96.78%   716.39ms 61.47%  runtime.schedule
+         0     0% 96.78%   707.36ms 60.69%  runtime.findRunnable
+         0     0% 96.78%   343.26ms 29.45%  runtime.injectglist
+         0     0% 96.78%   323.96ms 27.80%  runtime.injectglist.func1
+         0     0% 96.78%   219.17ms 18.80%  runtime.parkunlock_c
+         0     0% 96.78%   125.59ms 10.78%  runtime.systemstack
+         0     0% 96.78%   110.71ms  9.50%  net/http.(*conn).serve
+         0     0% 96.78%    68.09ms  5.84%  runtime.runSafePointFn
+         0     0% 96.78%    55.01ms  4.72%  net/http.(*conn).readRequest
+### base.test http/server.cpu
+File: base.test
+Type: cpu
+Time: 2026-12-13 05:33:42 CST
+Duration: 6.22s, Total samples = 20.76s (333.57%)
+Showing nodes accounting for 20.05s, 96.58% of 20.76s total
+Dropped 215 nodes (cum <= 0.10s)
+Showing top 12 nodes out of 62
+      flat  flat%   sum%        cum   cum%
+    14.97s 72.11% 72.11%     14.97s 72.11%  syscall.rawsyscalln
+     1.68s  8.09% 80.20%      1.68s  8.09%  runtime.usleep
+     1.42s  6.84% 87.04%      1.42s  6.84%  runtime.pthread_cond_wait
+     1.25s  6.02% 93.06%      1.25s  6.02%  runtime.kevent
+     0.69s  3.32% 96.39%      0.70s  3.37%  runtime.pthread_cond_signal
+     0.01s 0.048% 96.44%      0.17s  0.82%  net/http.(*conn).readRequest
+     0.01s 0.048% 96.48%      8.26s 39.79%  net/http.(*response).finishRequest
+     0.01s 0.048% 96.53%      1.22s  5.88%  runtime.lock2
+     0.01s 0.048% 96.58%      0.64s  3.08%  runtime.stealWork
+         0     0% 96.58%      6.45s 31.07%  bufio.(*Reader).Peek
+         0     0% 96.58%      6.45s 31.07%  bufio.(*Reader).fill
+         0     0% 96.58%      8.24s 39.69%  bufio.(*Writer).Flush
+### base.test http/server.mem
+File: base.test
+Type: alloc_space
+Time: 2026-12-13 05:33:48 CST
+Showing nodes accounting for 1269.81MB, 97.81% of 1298.30MB total
+Dropped 94 nodes (cum <= 6.49MB)
+Showing top 12 nodes out of 22
+      flat  flat%   sum%        cum   cum%
+  285.57MB 22.00% 22.00%   285.57MB 22.00%  net/textproto.readMIMEHeader
+  227.07MB 17.49% 39.49%   227.07MB 17.49%  net/http.Header.Clone (inline)
+  215.07MB 16.57% 56.05%   442.14MB 34.05%  github.com/herlanai/omniflux.Reply.write
+  172.55MB 13.29% 69.34%   557.64MB 42.95%  net/http.readRequestLimit
+  156.53MB 12.06% 81.40%   764.17MB 58.86%  net/http.(*conn).readRequest
+   81.51MB  6.28% 87.68%    81.51MB  6.28%  net/url.parse
+      51MB  3.93% 91.60%       51MB  3.93%  net.(*conn).Read
+      38MB  2.93% 94.53%       39MB  3.00%  context.withCancel (inline)
+      14MB  1.08% 95.61%       14MB  1.08%  net/textproto.(*Reader).ReadLine (inline)
+      11MB  0.85% 96.46%       50MB  3.85%  context.WithCancel
+      10MB  0.77% 97.23%       10MB  0.77%  github.com/herlanai/omnic.Marshal
+    7.50MB  0.58% 97.81%    17.50MB  1.35%  github.com/herlanai/omniflux/benchmarks.routers.func5
+### before.test route.mem
+File: before.test
+Type: alloc_space
+Time: 2026-12-13 05:32:31 CST
+Showing nodes accounting for 3628.56MB, 99.78% of 3636.47MB total
+Dropped 52 nodes (cum <= 18.18MB)
+      flat  flat%   sum%        cum   cum%
+ 1227.02MB 33.74% 33.74%  1227.02MB 33.74%  github.com/herlanai/omnic.Marshal
+ 1218.52MB 33.51% 67.25%  2445.54MB 67.25%  github.com/herlanai/omniflux/benchmarks.routers.func5
+ 1180.52MB 32.46% 99.71%  1180.52MB 32.46%  github.com/herlanai/omniflux.Reply.write
+       2MB 0.055% 99.77%  3629.56MB 99.81%  testing.(*B).RunParallel.func1
+    0.50MB 0.014% 99.78%  3627.56MB 99.76%  github.com/herlanai/omniflux/benchmarks.BenchmarkConcurrentJSON.func1.1
+         0     0% 99.78%  3626.06MB 99.71%  github.com/herlanai/omniflux.(*Service).ServeHTTP
+         0     0% 99.78%  1227.02MB 33.74%  github.com/herlanai/omniflux.JSON
+         0     0% 99.78%  3626.06MB 99.71%  github.com/herlanai/omniflux.Route.func1.1
+         0     0% 99.78%  3626.06MB 99.71%  net/http.HandlerFunc.ServeHTTP
