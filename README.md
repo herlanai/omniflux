@@ -73,13 +73,34 @@ func greet(_ flux.Context, in input) (output, error) {
 
 ```go
 func greet(ctx flux.Context, in input) (output, error) {
-    slog.InfoContext(ctx, "greet", "transport", ctx.Transport(),
-        "operation", ctx.Operation(), "request_id", ctx.RequestID())
+    ctx.Logger().Info("greet", "transport", ctx.Transport(), "operation", ctx.Operation())
     return output{Message: "Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
 }
 ```
 
 `Transport()` 区分 `flux.Web`、`flux.MCP` 和 `flux.Local`。HTTP 路由可以读取 `Pattern()`、`Path()`、`Query()` 和 `Request`。MCP 工具可以读取 SDK 提供的请求头。没有 HTTP 请求时 `Request` 为 nil。请求 ID 来自传入的 X-Request-ID，未提供时返回空字符串，不用于鉴权。
+
+## 默认链路追踪 ID
+
+无需注册追踪中间件。OmniFlux 在进入业务代码前确定 `trace_id`，并在 HTTP 响应头 `X-Trace-ID` 中返回。拿到这个 ID 就能关联业务日志、异常日志和访问日志。
+
+```go
+func order(ctx flux.Context) flux.Reply {
+    ctx.Logger().Info("order lookup", "order_id", ctx.Path("id"))
+    return flux.JSON(http.StatusOK, map[string]string{"trace_id": ctx.TraceID()})
+}
+```
+
+- HTTP 入口优先读取有效的 [W3C traceparent](https://www.w3.org/TR/trace-context/#traceparent-header) 版本 `00`，再读取单个 `X-Trace-ID`。后者允许 1 至 64 位 ASCII 字母、数字、点、下划线和短横线，拒绝 32 位全零值。没有可用值时自动生成 32 位小写十六进制 ID。外部传入的 ID 只用于关联日志，不参与认证。
+- 原生中间件和业务函数使用 `ctx.TraceID()`，也可读取只读的 `ctx.Get("trace_id")`。标准 Go 上下文使用 `flux.TraceID(ctx)`。将上下文传给嵌套操作时沿用同一个 ID。MCP 工具和独立本地调用也会获得 ID。
+- 向受信任的下游 HTTP 服务传递 ID 时，显式设置 `req.Header.Set(flux.TraceHeader, ctx.TraceID())`。框架不会修改全局 HTTP 客户端。需要完整的 span 和采样信息时可继续使用专门的追踪 SDK。
+
+运行上面的 hello 示例后，可用以下命令查看响应头，并在服务端查找 `trace_id` 为 `demo-42` 的日志。
+
+```bash
+curl -i http://127.0.0.1:8080/v1/greet -H 'X-Trace-ID: demo-42' \
+  -H 'Content-Type: application/json' -d '{"name":"Ada"}'
+```
 
 ## 组合 Web 服务
 
@@ -114,7 +135,7 @@ func web() http.Handler {
 | 声明能力、校验和本地调用 | DefineContext、CheckContext、Define、Check、Call |
 | 选择发布方式 | AcceptJSON、mcpflux.Publish、mcpflux.Streamable |
 | 组合路由与策略 | GET、POST、Route、ServeJSON、HTTP、HTTPMethod、Scope、Through、Compile、Around |
-| 获取请求数据 | Context、FromContext、Path、Query、Header、Decode、Set、Get、Lookup |
+| 获取请求数据 | Context、FromContext、TraceID、Logger、Path、Query、Header、Decode、Set、Get、Lookup |
 | 生成响应 | Empty、Text、JSON、XML、HTML、Bytes、Redirect |
 | 流式响应和静态资源 | Event、Files |
 | 运行与保护 | NewServer、Ready、Capacity、MaxBody、Recover、Observe、AccessLog |
@@ -175,11 +196,13 @@ slog.SetDefault(fluxlog.Slog(logger))
 handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Recover)
 ```
 
-每条请求输出一行 JSON，包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
+`fluxlog.Access` 和 `flux.AccessLog` 都会输出 `trace_id`。`ctx.Logger().Info(...)` 直接绑定当前 ID。使用上述适配器后，`slog.InfoContext(ctx, ...)` 和 `logger.Info().Ctx(ctx).Msg(...)` 也会自动附带该字段。使用其他 slog 后端时，可用 `slog.New(fluxlog.TraceHandler(handler))` 包装。全局 `slog.Info(...)` 没有请求上下文，无法自动关联请求。
+
+每条访问日志包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
 
 ## 性能与限制
 
-在 Apple M2 Max 上使用 Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。客户端与服务端分进程，使用本机 HTTP/1.1 长连接，预热后请求小 JSON。以下是三轮中位数。
+以下历史数据采集于默认生成追踪 ID 之前。测试在 Apple M2 Max 上使用 Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。客户端与服务端分进程，使用本机 HTTP/1.1 长连接，预热后请求小 JSON。以下是三轮中位数。
 
 | 并发 | 原 Route + JSON QPS | ServeJSON QPS | Gin QPS | ServeJSON P99 | Gin P99 |
 | ---: | ---: | ---: | ---: | ---: | ---: |

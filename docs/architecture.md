@@ -62,7 +62,11 @@ flowchart TB
 
 同一条原生链内的上下文副本共享请求级存储。首个键值直接存放在存储结构中，第二个不同的键才会分配 map。没有原生中间件的普通路由仅在调用 `Set` 时创建存储。标准 HTTP 层通过 `r.WithContext` 派生上下文时需保留父上下文。已有操作可继续使用 `Define` 和 `Check`，通过 `flux.FromContext(ctx)` 访问请求数据。
 
-业务需要跨服务传播的请求 ID 由入口校验或生成。请求结束后不要持有请求体、请求对象或其引用。stdio 和本地调用没有可读取的 HTTP 请求。
+[追踪 ID](../trace.go) 通过私有上下文键传递，与可写的请求级数据分开。HTTP 入口复用已有上下文中的 ID，否则依次检查 `traceparent` 版本 00 与 `X-Trace-ID`。没有有效来源时从 `crypto/rand` 分批读取随机字节，每个 ID 使用 16 字节。响应在进入处理器之前设置 `X-Trace-ID`，覆盖提前拒绝、404、405 和流式处理器。原有 `RequestID()` 只读取 `X-Request-ID`。
+
+MCP 有状态会话可能跨多个 HTTP 请求。适配器把当前 HTTP 追踪 ID 放进每条 RPC 的元数据，避免复用建立会话时的 ID。stdio 和本地根调用缺少上游 ID 时自行生成，嵌套调用沿用传入的上下文。该功能只做日志关联，不采集 span。
+
+请求结束后不要持有请求体、请求对象或其引用。stdio 和本地调用没有可读取的 HTTP 请求。
 
 ## JSON 编解码
 
@@ -74,9 +78,9 @@ HTTP 和智能体示例输出采用 [Omnic v0.1.3](https://github.com/herlanai/o
 
 ## 访问日志
 
-[flux.Observe](../middleware.go) 将方法、路由模板、状态、响应体字节数、耗时与中断标记传给并发安全的回调，同时传入请求上下文。把访问日志放在 Recover 外层，以看到恢复后的 500。两层相邻时共享同一份响应状态，避免嵌套统计。流式请求结束时记录，已经提交后发生中断则保留原状态并设置 aborted。无可用状态时用 0，字节计数不含头部和连接劫持之后的流量。
+[flux.Observe](../middleware.go) 将追踪 ID、方法、路由模板、状态、响应体字节数、耗时与中断标记传给并发安全的回调，同时传入请求上下文。把访问日志放在 Recover 外层，以看到恢复后的 500。两层相邻时共享同一份响应状态，避免嵌套统计。流式请求结束时记录，已经提交后发生中断则保留原状态并设置 aborted。无可用状态时用 0，字节计数不含头部和连接劫持之后的流量。
 
-[fluxlog](../fluxlog/fluxlog.go) 使用 [zerolog v1.35.1](https://github.com/rs/zerolog/releases/tag/v1.35.1)。Access 按状态选用 info、warn 或 error，支持按 URL.Path 精确跳过探针。默认不读取请求体、查询字符串、真实路径参数和代理头。请求 ID 等外部字段需要调用方先验证。New 默认逐条同步写，多个 goroutine 应共享同一个 logger。Slog 可接入标准库，现有 flux.AccessLog 仍可直接使用任意 slog.Handler。
+[fluxlog](../fluxlog/fluxlog.go) 使用 [zerolog v1.35.1](https://github.com/rs/zerolog/releases/tag/v1.35.1)。Access 按状态选用 info、warn 或 error，支持按 URL.Path 精确跳过探针。默认不读取请求体、查询字符串、真实路径参数和代理头。请求 ID 等外部字段需要调用方先验证。New 默认逐条同步写，多个 goroutine 应共享同一个 logger。Slog 适配器在日志上下文中读取追踪 ID。`ctx.Logger()` 直接绑定该字段。`flux.AccessLog` 仍可直接使用任意 slog.Handler。
 
 吞吐敏感时可把 fluxlog.NewBuffer(out, 64<<10) 交给 fluxlog.New。缓冲区满时写入下游，下游阻塞仍会传递给请求。应用应按容许的可见延迟定期调用 Flush，停服排空后再调用并检查错误。进程异常退出可能丢失未刷出的记录，示例服务使用同步输出。库不启动后台线程，也不改动全局日志设置。
 

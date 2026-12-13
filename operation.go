@@ -42,7 +42,7 @@ func (op Operation[In, Out]) Description() string { return op.description }
 
 // Call executes locally and preserves the original errors for trusted callers.
 func (op Operation[In, Out]) Call(ctx context.Context, in In) (Out, error) {
-	return op.call(FromContext(ctx), in)
+	return op.call(FromContext(withTrace(ctx, nil)), in)
 }
 
 // Keep the context concrete throughout the native invocation.
@@ -93,7 +93,7 @@ var internalError = errors.New("internal server error")
 // Invoke executes at a protocol boundary. It discards partial output on
 // error and exposes only validation and context errors to remote callers.
 func (op Operation[In, Out]) Invoke(ctx context.Context, in In) (Out, error) {
-	return op.invoke(FromContext(ctx), in)
+	return op.invoke(FromContext(withTrace(ctx, nil)), in)
 }
 
 func (op Operation[In, Out]) invoke(ctx Context, in In) (Out, error) {
@@ -111,7 +111,7 @@ func (op Operation[In, Out]) invoke(ctx Context, in In) (Out, error) {
 	case errors.Is(err, context.Canceled):
 		return zero, context.Canceled
 	default:
-		slog.ErrorContext(ctx, "operation failed", "operation", op.name, "error", err)
+		slog.ErrorContext(ctx, "operation failed", traceField, ctx.TraceID(), "operation", op.name, "error", err)
 		return zero, internalError
 	}
 }

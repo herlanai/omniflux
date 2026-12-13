@@ -165,3 +165,41 @@ func TestAgent(t *testing.T) {
 		})
 	}
 }
+
+func TestTracePerMCPRequest(t *testing.T) {
+	s := mcpflux.New("trace", "1")
+	op := flux.DefineContext("trace", "Return the trace ID", func(c flux.Context, _ args) (args, error) {
+		return args{Name: c.TraceID()}, nil
+	})
+	mcpflux.Publish(s, op)
+	h := flux.Compile(mcpflux.Streamable("/mcp", s, mcpflux.Options{Stateful: true}))
+	var requested atomic.Value
+	requested.Store("initialize")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set(flux.TraceHeader, requested.Load().(string))
+		h.ServeHTTP(w, r)
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	client := mcp.NewClient(&mcp.Implementation{Name: "client", Version: "1"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: server.URL + "/mcp", DisableStandaloneSSE: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	seen := map[string]bool{"initialize": true}
+	for _, id := range []string{"one", "two", "", ""} {
+		requested.Store(id)
+		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "trace", Arguments: args{"test"}})
+		if err != nil || res.IsError {
+			t.Fatal(res, err)
+		}
+		data, _ := json.Marshal(res.StructuredContent)
+		var got args
+		if json.Unmarshal(data, &got) != nil || got.Name == "" || seen[got.Name] || id != "" && got.Name != id {
+			t.Fatalf("trace %q: %s", id, data)
+		}
+		seen[got.Name] = true
+	}
+}

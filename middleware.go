@@ -55,6 +55,7 @@ func Capacity(max int64) Layer {
 // are aborted rather than completed with a misleading success status.
 func Recover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = traceRequest(w, r)
 		// A surrounding access observer already tracks the commit point.
 		tracked, ok := w.(*trackedWriter)
 		if !ok {
@@ -65,7 +66,7 @@ func Recover(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				slog.Error("request panic", "route", r.Pattern, "stack", string(debug.Stack()))
+				slog.ErrorContext(r.Context(), "request panic", traceField, TraceID(r.Context()), "route", r.Pattern, "stack", string(debug.Stack()))
 				if tracked.committed {
 					panic(http.ErrAbortHandler)
 				}
@@ -80,6 +81,7 @@ func Recover(next http.Handler) http.Handler {
 // or empty for unmatched requests. Bytes excludes headers and hijacked traffic.
 type Access struct {
 	Method, Route string
+	TraceID       string
 	Status        int
 	Bytes         int64
 	Duration      time.Duration
@@ -98,11 +100,15 @@ func Observe(record func(context.Context, Access)) Layer {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
+			r = traceRequest(w, r)
 			t := accessWriters.Get().(*trackedWriter)
 			*t = trackedWriter{ResponseWriter: w, status: http.StatusOK}
 			done := false
 			defer func() {
-				event := Access{Method: r.Method, Route: r.Pattern, Status: t.status, Bytes: t.bytes, Duration: time.Since(start), Aborted: !done}
+				event := Access{
+					TraceID: TraceID(r.Context()), Method: r.Method, Route: r.Pattern,
+					Status: t.status, Bytes: t.bytes, Duration: time.Since(start), Aborted: !done,
+				}
 				if !done && !t.committed {
 					event.Status = 0
 				}
@@ -128,7 +134,7 @@ func AccessLog(log *slog.Logger) Layer {
 		} else if e.Status >= 400 {
 			level = slog.LevelWarn
 		}
-		log.LogAttrs(ctx, level, "request", slog.String("method", e.Method),
+		log.LogAttrs(ctx, level, "request", slog.String(traceField, e.TraceID), slog.String("method", e.Method),
 			slog.String("route", e.Route), slog.Int("status", e.Status),
 			slog.Duration("duration", e.Duration), slog.Int64("bytes", e.Bytes),
 			slog.Bool("aborted", e.Aborted))

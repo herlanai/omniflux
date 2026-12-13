@@ -16,6 +16,7 @@ import (
 )
 
 // New writes timestamped JSON lines synchronously. A nil output selects stderr.
+// Events using Ctx automatically include the current trace_id.
 // Reuse one logger across goroutines to serialize writes even on unsafe sinks.
 func New(out io.Writer) zerolog.Logger {
 	if out == nil {
@@ -29,12 +30,12 @@ func New(out io.Writer) zerolog.Logger {
 			out = zerolog.SyncWriter(out)
 		}
 	}
-	return zerolog.New(out).With().Timestamp().Logger()
+	return zerolog.New(out).Hook(traceHook{}).With().Timestamp().Logger()
 }
 
 // Slog connects standard library logging to the same output, fields and levels.
 func Slog(log zerolog.Logger) *slog.Logger {
-	return slog.New(zerolog.NewSlogHandler(log))
+	return slog.New(TraceHandler(zerolog.NewSlogHandler(log)))
 }
 
 // Access logs one JSON event per exchange. Exact paths in skipPaths bypass
@@ -52,7 +53,7 @@ func Access(log zerolog.Logger, skipPaths ...string) flux.Layer {
 		if ev == nil {
 			return
 		}
-		ev.Ctx(ctx).Str("method", e.Method).Str("route", e.Route).
+		ev.Ctx(markedContext{ctx}).Str("trace_id", e.TraceID).Str("method", e.Method).Str("route", e.Route).
 			Int("status", e.Status).Int64("bytes", e.Bytes).
 			Int64("duration_ns", e.Duration.Nanoseconds()).Bool("aborted", e.Aborted).
 			Msg("request")

@@ -35,7 +35,8 @@ func validate(_ flux.Context, in input) error {
 	return nil
 }
 
-func greet(_ flux.Context, in input) (output, error) {
+func greet(ctx flux.Context, in input) (output, error) {
+	ctx.Logger().Info("greet", "transport", ctx.Transport(), "operation", ctx.Operation())
 	return output{"Hello, " + strings.TrimSpace(in.Name) + "!"}, nil
 }
 

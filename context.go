@@ -58,10 +58,14 @@ func (c *Context) initValues() {
 }
 
 // Set stores a request-local value for downstream handlers and middleware.
+// The reserved trace_id is read-only. Assignments to it are ignored.
 // These names are independent of keys passed to context.WithValue.
 // Native chains share storage from the start. In a standalone handler,
 // call Set before copying the context or sharing it with other goroutines.
 func (c *Context) Set(key string, value any) {
+	if key == traceField {
+		return
+	}
 	if c.values == nil {
 		c.initValues()
 	}
@@ -86,6 +90,13 @@ func (c Context) Get(key string) any {
 
 // Lookup distinguishes an explicitly stored nil from a missing value.
 func (c Context) Lookup(key string) (any, bool) {
+	if key == traceField {
+		id := c.TraceID()
+		if id == "" {
+			return nil, false
+		}
+		return id, true
+	}
 	v := c.sharedValues()
 	if v == nil {
 		return nil, false
@@ -139,7 +150,7 @@ func FromContext(ctx context.Context) Context {
 // NewContext attaches protocol metadata to an adapter's context. Headers
 // must remain read-only for the lifetime of the invocation.
 func NewContext(ctx context.Context, source Transport, headers http.Header) Context {
-	return Context{Context: ctx, remote: &remoteInfo{source, headers}}
+	return Context{Context: withTrace(ctx, headers), remote: &remoteInfo{source, headers}}
 }
 
 func webContext(r *http.Request, fields *[]field) Context {

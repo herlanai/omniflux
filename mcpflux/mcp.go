@@ -21,13 +21,18 @@ func New(name, version string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: name, Version: version}, nil)
 	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (result mcp.Result, err error) {
+			var headers http.Header
+			if extra := req.GetExtra(); extra != nil {
+				headers = extra.Header
+			}
+			call := flux.NewContext(ctx, flux.MCP, headers)
 			defer func() {
 				if recover() != nil {
-					slog.ErrorContext(ctx, "MCP handler panic", "method", method, "stack", string(debug.Stack()))
+					slog.ErrorContext(call, "MCP handler panic", "trace_id", call.TraceID(), "method", method, "stack", string(debug.Stack()))
 					err = errors.New("internal server error")
 				}
 			}()
-			return next(ctx, method, req)
+			return next(call, method, req)
 		}
 	})
 	return s
@@ -61,6 +66,15 @@ func Streamable(path string, s *mcp.Server, opts Options) flux.Binding {
 		if len(origins) > 0 && (len(origins) != 1 || origins[0] == "" || origins[0] == "null" || !slices.Contains(allowed, origins[0])) {
 			w.WriteHeader(http.StatusForbidden)
 			return
+		}
+		// A stateful session can outlive the HTTP request that opened it.
+		// The SDK forwards these per-message headers to the RPC goroutine.
+		if id := flux.TraceID(r.Context()); r.Header.Get(flux.TraceHeader) != id || len(r.Header.Values(flux.TraceHeader)) != 1 {
+			r.Header = r.Header.Clone()
+			if r.Header == nil {
+				r.Header = make(http.Header)
+			}
+			r.Header.Set(flux.TraceHeader, id)
 		}
 		h.ServeHTTP(w, r)
 	})

@@ -1,0 +1,24 @@
+{
+  "name": "omniflux-demo",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true,
+  "containers": [{
+    "class_name": "OmniFlux",
+    "scheduling_policy": "durable_object",
+    "images": {
+      "base": {
+        "dockerfile": "../../Dockerfile",
+        "build_context": "../.."
+      }
+    },
+    "observability": { "enabled": true }
+  }],
+  "durable_objects": {
+    "bindings": [{ "name": "APP", "class_name": "OmniFlux" }]
+  },
+  "exports": {
+    "OmniFlux": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "observability": { "enabled": true }
+}

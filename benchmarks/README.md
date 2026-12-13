@@ -2,6 +2,8 @@
 
 测试环境为 Apple M2 Max、macOS arm64、Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。服务端和负载生成器为独立进程，使用同一台机器的 CPU 和本机 TCP 回环。默认两端 GOMAXPROCS 均为 12。HTTP/1.1 长连接，每个客户端等待上一次请求完成后再发下一次。没有启用 TLS、访问日志、恢复中间件、模型调用或响应缓存。
 
+下方历史数据采集于默认生成 `trace_id` 之前。当前版本的 HTTP 基准包含请求上下文、ID 生成和响应头写入开销。
+
 ## 小 JSON GET
 
 [三轮原始记录](concurrency-http.txt)中 Baseline 为改动前保存的 Route + JSON，OmniFlux 为新 ServeJSON，Gin 使用 c.JSON。三个服务各有 202 条路由，都读取路径 ID、动态编码并返回同样的 JSON。所有请求逐个验证状态和完整响应。每次最多预热 16 个连接，预热后连续发起请求两秒，计时包括末批请求完成，轮换服务运行顺序。以下是每轮 QPS 与每轮 P99 分别取中位数，失败数均为零。

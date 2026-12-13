@@ -155,12 +155,15 @@ func (b Binding) Through(middleware ...any) Binding {
 	}}
 }
 
-// Around wraps any handler, including a service and its 404 and 405 responses.
+// Around establishes the request trace before entering the first layer.
+// It wraps any handler, including a service and its 404 and 405 responses.
 func Around(h http.Handler, layers ...Layer) http.Handler {
 	for i := len(layers) - 1; i >= 0; i-- {
 		h = layers[i](h)
 	}
-	return h
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, traceRequest(w, r))
+	})
 }
 
 // Service is an immutable routing table. Compile another service to change it.
@@ -201,11 +204,11 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if routes != nil {
 		if hit := routes.find(r.URL.Path); hit != nil {
 			r.Pattern = hit.pattern
-			hit.handler.ServeHTTP(w, r)
+			hit.handler.ServeHTTP(w, traceRequest(w, r))
 			return
 		}
 	}
-	s.miss(w, r)
+	s.miss(w, traceRequest(w, r))
 }
 
 func (s *Service) miss(w http.ResponseWriter, r *http.Request) {

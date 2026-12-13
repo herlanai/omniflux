@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -153,3 +154,39 @@ func TestBuffer(t *testing.T) {
 type shortWriter struct{}
 
 func (shortWriter) Write(p []byte) (int, error) { return 0, io.ErrShortWrite }
+
+func TestTraceLogs(t *testing.T) {
+	var out bytes.Buffer
+	log := fluxlog.New(&out)
+	logger := fluxlog.Slog(log)
+	previous := slog.Default()
+	slog.SetDefault(logger)
+	defer slog.SetDefault(previous)
+	app := flux.Around(flux.Compile(flux.GET("/", func(c flux.Context) flux.Reply {
+		log.Info().Ctx(c).Msg("zerolog")
+		slog.InfoContext(c, "slog")
+		c.Logger().Info("bound")
+		c.Logger().InfoContext(c, "bound with context")
+		logger.With("service", "api").InfoContext(c, "service")
+		slog.New(fluxlog.TraceHandler(slog.NewJSONHandler(&out, nil))).InfoContext(c, "custom")
+		return flux.Empty(204)
+	})), fluxlog.Access(log), flux.AccessLog(logger))
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	want := w.Result().Header.Get(flux.TraceHeader)
+	lines := bytes.Split(bytes.TrimSpace(out.Bytes()), []byte{'\n'})
+	if len(lines) != 8 || want == "" {
+		t.Fatal(w, out.String())
+	}
+	for _, line := range lines {
+		var entry map[string]any
+		if json.Unmarshal(line, &entry) != nil || entry["trace_id"] != want || bytes.Count(line, []byte(`"trace_id"`)) != 1 {
+			t.Errorf("trace %q: %s", want, line)
+		}
+	}
+	out.Reset()
+	logger.Info("outside a request")
+	if strings.Contains(out.String(), "trace_id") {
+		t.Fatal(out.String())
+	}
+}
