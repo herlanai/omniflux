@@ -1,6 +1,8 @@
 # OmniFlux
 
-一份 Go 业务操作，可以在进程内直接调用，也可以按需发布为 HTTP 接口或 MCP 工具。
+**English** · [简体中文](README.zh-CN.md)
+
+OmniFlux is a Go framework for HTTP services and Model Context Protocol (MCP) tools. Define a typed operation once, then call it in your process, expose it over HTTP, or publish it as an MCP tool. All three entry points share the same validation and business logic.
 
 ```go
 hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
@@ -14,19 +16,19 @@ app := flux.Compile(
 )
 ```
 
-这里的 `flux` 是 `github.com/herlanai/omniflux` 的导入别名。HTTP 传输使用 Go 标准库，JSON 编解码使用 [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4)。可选的 [mcpflux](mcpflux/mcp.go) 适配层使用[官方 Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1。
+The examples import `github.com/herlanai/omniflux` as `flux`. OmniFlux uses Go's standard library for HTTP and [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4) for JSON. The optional [mcpflux adapter](mcpflux/mcp.go) uses the [official MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1.
 
-[设计与部署](docs/architecture.md) · [完整服务](examples/hello/main.go) · [智能体客户端](examples/agent/main.go) · [性能报告](benchmarks/README.md)
+[Example server](examples/hello/main.go) · [Agent client](examples/agent/main.go) · [Architecture and deployment (Chinese)](docs/architecture.md) · [Benchmarks (Chinese)](benchmarks/README.md)
 
-## 本地体验
+## Quick start
 
-模块最低版本为 Go 1.25，开发、CI 和容器构建使用 Go 1.27.5。在仓库根目录启动服务，默认只监听 127.0.0.1。
+The module requires Go 1.25 or later. Development, CI, and container builds use Go 1.27.5. From the repository root, start the example server. It listens on `127.0.0.1` by default.
 
 ```bash
 go run ./examples/hello
 ```
 
-在另一个终端分别通过 REST 和 MCP 调用同一个函数。
+In a second terminal, run these commands from the repository root to call the same operation over REST and MCP.
 
 ```bash
 curl -sS http://127.0.0.1:8080/v1/greet \
@@ -34,13 +36,16 @@ curl -sS http://127.0.0.1:8080/v1/greet \
 go run ./examples/agent -name Ada
 ```
 
-两个入口均返回 `{"message":"Hello, Ada!"}`。示例客户端执行工具发现和调用，不连接大模型。支持 Streamable HTTP 的客户端可连接 `http://127.0.0.1:8080/agent/mcp`。本地 stdio 客户端可启动 `go run ./examples/hello -stdio`，将工作目录设为仓库根目录。
+Both calls return `{"message":"Hello, Ada!"}`. The example client discovers and calls the MCP tool without connecting to a language model.
 
-示例只提供公开的问候操作，未配置用户认证。不要将它直接暴露到公网。默认拒绝所有带 Origin 的 MCP 请求。浏览器接入、身份验证和工具授权见[部署约定](docs/architecture.md)。
+- **Streamable HTTP** — Point your MCP client at `http://127.0.0.1:8080/agent/mcp`.
+- **stdio** — Configure your client to launch `go run ./examples/hello -stdio` with the repository root as its working directory.
 
-## 定义操作
+The example exposes the greeting operation without authentication. Keep it on a trusted local network. By default, the MCP endpoint rejects requests that include an `Origin` header. See the [deployment guide (Chinese)](docs/architecture.md) for browser access, authentication, and tool authorization.
 
-业务代码接收 `flux.Context` 和具体输入类型，返回结果和错误。输入校验写在操作上，所有入口共享。下面是开头示例所用的函数。
+## Define an operation
+
+An operation takes a `flux.Context` and a typed input, then returns a result and an error. Attach validation to the operation so every caller follows the same rules. The opening example uses these types and functions.
 
 ```go
 type input struct {
@@ -63,13 +68,13 @@ func greet(_ flux.Context, in input) (output, error) {
 }
 ```
 
-本地调用 `hello.Call(ctx, input{Name: "Ada"})` 无需启动网络服务。调用 `CheckContext` 会返回一个带新规则的操作，原值保持不变。给操作绑定 HTTP 路径不会把它加入 MCP 工具列表，只有显式 `Publish` 的操作才会被该服务器公开。
+Call `hello.Call(ctx, input{Name: "Ada"})` locally without starting a server. `CheckContext` returns a new operation and leaves the original unchanged. The HTTP and MCP bindings are independent. Only operations you explicitly publish with `mcpflux.Publish` appear in that server's tool list.
 
-## 请求上下文
+## Request context
 
-原生中间件、普通路由、`DefineContext` 业务函数和 `CheckContext` 校验函数直接接收 `flux.Context`，它实现了 Go 的 `context.Context`。可以直接传给数据库、下游 HTTP 请求和 `context.WithTimeout`。早期使用的 `flux.Input` 保留为类型别名。
+Native middleware, route handlers, `DefineContext` operations, and `CheckContext` validators all receive a `flux.Context`. It implements Go's `context.Context`, so you can pass it directly to database calls, outgoing HTTP requests, and `context.WithTimeout`. The earlier name `flux.Input` remains available as a type alias.
 
-已有的 `flux.Define` 和 `Check` 继续接受标准 `context.Context`，可用 `flux.FromContext(ctx)` 读取调用信息。`flux.HTTP` 处理器可用 `flux.FromContext(r.Context())`。使用原生接口时可以直接记录调用来源。
+Existing `flux.Define` and `Check` functions accept a standard `context.Context`. Use `flux.FromContext(ctx)` to read invocation details, or `flux.FromContext(r.Context())` in a `flux.HTTP` handler. With the native API, you can log the transport and operation directly.
 
 ```go
 func greet(ctx flux.Context, in input) (output, error) {
@@ -78,11 +83,11 @@ func greet(ctx flux.Context, in input) (output, error) {
 }
 ```
 
-`Transport()` 区分 `flux.Web`、`flux.MCP` 和 `flux.Local`。HTTP 路由可以读取 `Pattern()`、`Path()`、`Query()` 和 `Request`。MCP 工具可以读取 SDK 提供的请求头。没有 HTTP 请求时 `Request` 为 nil。请求 ID 来自传入的 X-Request-ID，未提供时返回空字符串，不用于鉴权。
+`ctx.Transport()` returns `flux.Web`, `flux.MCP`, or `flux.Local`. HTTP handlers can access `Pattern()`, `Path()`, `Query()`, and `Request`. MCP tools can read headers forwarded by the SDK. When no HTTP request is available, `Request` is nil. `RequestID()` reads the incoming `X-Request-ID` and returns an empty string if it is absent. Never use it for authentication.
 
-## 默认链路追踪 ID
+## Trace IDs
 
-无需注册追踪中间件。OmniFlux 在进入业务代码前确定 `trace_id`，并在 HTTP 响应头 `X-Trace-ID` 中返回。拿到这个 ID 就能关联业务日志、异常日志和访问日志。
+OmniFlux assigns a `trace_id` before your code runs and returns it in the `X-Trace-ID` response header. Use it to correlate application logs, errors, and access logs. No tracing middleware is required.
 
 ```go
 func order(ctx flux.Context) flux.Reply {
@@ -91,18 +96,18 @@ func order(ctx flux.Context) flux.Reply {
 }
 ```
 
-- HTTP 入口优先读取有效的 [W3C traceparent](https://www.w3.org/TR/trace-context/#traceparent-header) 版本 `00`，再读取单个 `X-Trace-ID`。后者允许 1 至 64 位 ASCII 字母、数字、点、下划线和短横线，拒绝 32 位全零值。没有可用值时自动生成 32 位小写十六进制 ID。外部传入的 ID 只用于关联日志，不参与认证。
-- 原生中间件和业务函数使用 `ctx.TraceID()`，也可读取只读的 `ctx.Get("trace_id")`。标准 Go 上下文使用 `flux.TraceID(ctx)`。将上下文传给嵌套操作时沿用同一个 ID。MCP 工具和独立本地调用也会获得 ID。
-- 向受信任的下游 HTTP 服务传递 ID 时，显式设置 `req.Header.Set(flux.TraceHeader, ctx.TraceID())`。框架不会修改全局 HTTP 客户端。需要完整的 span 和采样信息时可继续使用专门的追踪 SDK。
+- **Incoming requests.** OmniFlux first checks for a valid [W3C traceparent](https://www.w3.org/TR/trace-context/#traceparent-header) version `00`, then for a single `X-Trace-ID` header. The latter accepts 1–64 ASCII letters, digits, periods, underscores, or hyphens. A string of 32 zeros is invalid. If neither source provides a valid ID, OmniFlux generates a 32-character lowercase hexadecimal ID. Treat incoming IDs as untrusted correlation data.
+- **Within the application.** Use `ctx.TraceID()` or the read-only `ctx.Get("trace_id")` in native code. For a standard Go context, use `flux.TraceID(ctx)`. Nested calls inherit the ID when you pass the context along. MCP tools and standalone local operations also receive IDs.
+- **Outgoing requests.** To forward the ID to a trusted HTTP service, call `req.Header.Set(flux.TraceHeader, ctx.TraceID())`. OmniFlux leaves the global HTTP client unchanged. Use a tracing SDK if you need spans or sampling.
 
-运行上面的 hello 示例后，可用以下命令查看响应头，并在服务端查找 `trace_id` 为 `demo-42` 的日志。
+With the example server running, inspect the response headers and look for `demo-42` in the server logs.
 
 ```bash
 curl -i http://127.0.0.1:8080/v1/greet -H 'X-Trace-ID: demo-42' \
   -H 'Content-Type: application/json' -d '{"name":"Ada"}'
 ```
 
-## 组合 Web 服务
+## Build an HTTP service
 
 ```go
 func user(ctx flux.Context) flux.Reply {
@@ -126,23 +131,27 @@ func web() http.Handler {
 }
 ```
 
-`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD` 和 `OPTIONS` 都只接收路径与处理函数。自定义方法和已有代码仍可使用 `flux.Route("PURGE /cache", purge)`。
+`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS` take a path and a handler. For custom methods or existing route declarations, use `flux.Route("PURGE /cache", purge)`.
 
-成功时固定返回 200 的 JSON 端点可用 `flux.ServeJSON("/users/{id}", lookup)` 直接返回数据，默认使用 GET，直接写出时复用输出缓冲区。需要动态状态码或响应头时，用 `flux.GET` 等方法返回完整的 `Reply`。流式响应和升级连接可用 `flux.HTTP` 直接接入标准库处理器。路由声明可以复用到多个前缀下，`Compile` 会在启动时检查冲突并生成只读的 `Service`。
+- Use `flux.ServeJSON("/users/{id}", lookup)` when a successful response always returns HTTP 200. It defaults to GET and reuses the output buffer for direct writes.
+- Use `flux.GET` or another method helper with a full `Reply` to choose the status code and response headers.
+- Use `flux.HTTP` to mount a standard Go handler for streaming or connection upgrades.
 
-| 任务 | 入口 |
+You can reuse route declarations under multiple prefixes. At startup, `Compile` detects conflicts and builds a read-only `Service`.
+
+| Task | API |
 | --- | --- |
-| 声明能力、校验和本地调用 | DefineContext、CheckContext、Define、Check、Call |
-| 选择发布方式 | AcceptJSON、mcpflux.Publish、mcpflux.Streamable |
-| 组合路由与策略 | GET、POST、Route、ServeJSON、HTTP、HTTPMethod、Scope、Through、Compile、Around |
-| 获取请求数据 | Context、FromContext、TraceID、Logger、Path、Query、Header、Decode、Set、Get、Lookup |
-| 生成响应 | Empty、Text、JSON、XML、HTML、Bytes、Redirect |
-| 流式响应和静态资源 | Event、Files |
-| 运行与保护 | NewServer、Ready、Capacity、MaxBody、Recover、Observe、AccessLog |
+| Define, validate, and call operations | DefineContext, CheckContext, Define, Check, Call |
+| Expose an operation | AcceptJSON, mcpflux.Publish, mcpflux.Streamable |
+| Compose routes and middleware | GET, POST, Route, ServeJSON, HTTP, HTTPMethod, Scope, Through, Compile, Around |
+| Access request data | Context, FromContext, TraceID, Logger, Path, Query, Header, Decode, Set, Get, Lookup |
+| Build responses | Empty, Text, JSON, XML, HTML, Bytes, Redirect |
+| Stream events and serve static files | Event, Files |
+| Run, protect, and observe a service | NewServer, Ready, Capacity, MaxBody, Recover, Observe, AccessLog |
 
-## 原生中间件
+## Native middleware
 
-`Through` 可以接收普通函数，既能挂到单条路由，也能挂到整个 `Scope`。下面的 `verifyToken` 由业务方提供，负责校验凭证并返回可信用户 ID 和校验结果。
+Use `Through` to attach a function to one route or an entire `Scope`. In this example, your application supplies `verifyToken`, which validates the credentials and returns a trusted user ID and a success flag.
 
 ```go
 func Auth(ctx flux.Context, next flux.Next) flux.Reply {
@@ -163,14 +172,14 @@ func app() http.Handler {
 }
 ```
 
-- `next(ctx)` 同步进入下一层，调用一次即可。直接返回 `Reply` 会跳过后续中间件和业务函数。外层作用域先执行，同一组中间件按声明顺序进入，返回时顺序相反。
-- `Set` 和 `Get` 在当前请求中共享数据。`Get` 找不到键时返回 nil。`value, ok := ctx.Lookup(key)` 可以区分键不存在和已存入 nil。标准库 `context.WithValue` 的键通过 `ctx.Value` 读取。
-- `Through(flux.MaxBody(1<<20), Auth)` 可以混用标准 HTTP 层与原生中间件。需要改写返回值时，将原生中间件放在标准 HTTP 层之后，使用 `reply := next(ctx)` 修改并返回。跨入标准 HTTP 层、`HTTP` 或 `Files` 后，下游直接写出响应，外层只能得到状态码。
-- `Through` 在注册时检查函数签名。现有单个 `flux.Layer` 可以直接传入。已有 `[]flux.Layer` 切片请将 `Through(layers...)` 改为 `Through(layers)`，也支持直接传入 `[]flux.Middleware`。`Around` 继续接收标准 HTTP 中间件，覆盖 404 和 405。
+- **Control flow.** Call `next(ctx)` once to continue synchronously, or return a `Reply` directly to skip the remaining middleware and handler. Outer scopes run first. Middleware within a group runs in declaration order and returns in reverse order.
+- **Request data.** Share values with `Set` and `Get`. A missing key returns nil. Use `value, ok := ctx.Lookup(key)` to distinguish a missing key from a stored nil. Read keys set with `context.WithValue` through `ctx.Value`.
+- **Response handling.** Mix standard HTTP layers and native middleware with `Through(flux.MaxBody(1<<20), Auth)`. To edit a reply, place the native middleware after the standard HTTP layers, modify `reply := next(ctx)`, and return it. Once control passes to a standard HTTP layer, `HTTP`, or `Files`, the downstream handler writes the response directly. The outer middleware receives only the status code.
+- **Registration.** `Through` checks function signatures at registration time. Pass individual `flux.Layer` functions directly. For a `[]flux.Layer` slice, change `Through(layers...)` to `Through(layers)`. You can also pass `[]flux.Middleware` directly. `Around` accepts standard HTTP middleware and covers 404 and 405 responses.
 
-## 回调验签中间件
+## Verify webhook signatures
 
-通过 `Through` 给单个路由或整个 `Scope` 添加中间件。以下示例从环境变量读取共享密钥，限制请求体为 1 MiB。导入路径为 `github.com/herlanai/omniflux/examples/signedhook`。
+Attach the verifier to a route or scope with `Through`. This example imports `github.com/herlanai/omniflux/examples/signedhook`, reads a shared secret from the environment, and limits each body to 1 MiB.
 
 ```go
 verify := signedhook.Verify([]byte(os.Getenv("WEBHOOK_SECRET")), 1<<20)
@@ -182,13 +191,21 @@ hooks := flux.Scope("/hooks",
 app := flux.Compile(hooks, flux.GET("/readyz", srv.Ready))
 ```
 
-[验签示例](examples/signedhook/verify.go)采用自定义 HMAC-SHA256 协议，空密钥会在注册时触发 panic。发送端把 Unix 秒时间戳放入 `X-Timestamp`，将时间戳、HTTP 方法、含原始查询串的请求路径、原始请求体依次用单个换行符 `\n` 连接，计算 HMAC 后将十六进制结果放入 `X-Signature`。可运行 `go test -v ./examples/signedhook` 查看[签名及校验测试](examples/signedhook/verify_test.go)。
+The [example verifier](examples/signedhook/verify.go) uses a custom HMAC-SHA256 protocol. An empty secret causes a panic at registration. To sign a request, the sender follows these steps.
 
-验签放在读取或改写请求体的中间件之前。通过后，业务函数可用 `ctx.Get("signed_at")` 读取已验签的 Unix 秒时间戳（`int64`），并用 `ctx.Decode` 读取原始请求体。时间戳最早允许五分钟前，最晚允许未来 30 秒。时间窗口内仍可重复投递，涉及订单等副作用时应按已签名的事件 ID 做幂等处理，多副本使用共享存储。接入第三方回调时遵循对方签名规范。
+1. Put the Unix timestamp in seconds in `X-Timestamp`.
+2. Join the timestamp, HTTP method, request path including the raw query string, and raw body with a single newline (`\n`) between each part.
+3. Compute the HMAC over those bytes and put the hexadecimal digest in `X-Signature`.
 
-## 结构化日志
+Run `go test -v ./examples/signedhook` to exercise the [signing and verification tests](examples/signedhook/verify_test.go).
 
-`github.com/herlanai/omniflux/fluxlog` 使用 [OmniLog v0.0.1](https://github.com/herlanai/omnilog/tree/v0.0.1) 输出 JSON Lines。业务日志可以继续使用标准库 `slog`。
+Verify the signature before any middleware reads or changes the body. After verification, the handler can read the signed Unix timestamp as an `int64` with `ctx.Get("signed_at")` and decode the original body with `ctx.Decode`.
+
+The verifier accepts timestamps from five minutes in the past to 30 seconds in the future. A valid request can be replayed within that window. For operations with side effects, such as creating orders, deduplicate requests by signed event ID. Use shared storage across replicas. For third-party webhooks, follow the provider's signing specification.
+
+## Structured logging
+
+The `github.com/herlanai/omniflux/fluxlog` package uses [OmniLog v0.0.1](https://github.com/herlanai/omnilog/tree/v0.0.1) to write JSON Lines. Application code can keep using Go's standard `slog` package.
 
 ```go
 logger := fluxlog.New(os.Stderr).With(slog.String("service", "orders"))
@@ -196,25 +213,25 @@ slog.SetDefault(logger.Slog())
 handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Recover)
 ```
 
-`fluxlog.Access` 和 `flux.AccessLog` 都会输出 `trace_id`。`ctx.Logger().Info(...)` 直接绑定当前 ID。使用上述适配器后，`slog.InfoContext(ctx, ...)` 和 `logger.Info().Ctx(ctx).Msg(...)` 也会自动附带该字段。使用其他 slog 后端时，可用 `slog.New(fluxlog.TraceHandler(handler))` 包装。全局 `slog.Info(...)` 没有请求上下文，无法自动关联请求。
+Both `fluxlog.Access` and `flux.AccessLog` include `trace_id`. Calling `ctx.Logger().Info(...)` binds the current ID. With the adapter above, `slog.InfoContext(ctx, ...)` and `logger.Info().Ctx(ctx).Msg(...)` include it automatically. For another slog backend, wrap the handler with `slog.New(fluxlog.TraceHandler(handler))`. A plain `slog.Info(...)` call has no request context to supply the ID.
 
-`fluxlog.New` 返回 `*omnilog.Logger`，默认记录 Info 及以上级别，时间为 UTC RFC3339。已有的 `fluxlog.Slog(logger)` 仍然可用。绑定字段改用 `logger.With(slog.String("service", "orders"))`，动态调级使用 `logger.SetLevel(omnilog.WarnLevel)`，子日志器共享级别设置。
+`fluxlog.New` returns an `*omnilog.Logger`. It defaults to Info and above, with UTC timestamps in RFC 3339 format. Existing calls to `fluxlog.Slog(logger)` still work. Use `logger.With(slog.String("service", "orders"))` to bind fields and `logger.SetLevel(omnilog.WarnLevel)` to change the level at runtime. Child loggers share the same level setting.
 
-每条访问日志包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
+Access logs include the duration, status code, response body size in bytes, and matched route template. They omit query strings, request bodies, and path parameter values by default. See [buffered logging and custom observers (Chinese)](docs/architecture.md#访问日志).
 
-## 性能与限制
+## Performance and limitations
 
-以下历史数据采集于默认生成追踪 ID 之前。测试在 Apple M2 Max 上使用 Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。客户端与服务端分进程，使用本机 HTTP/1.1 长连接，预热后请求小 JSON。以下是三轮中位数。
+These historical measurements predate automatic trace IDs. The tests ran on an Apple M2 Max with Go 1.27.5, Omnic v0.1.3, and Gin v1.12.0. Separate client and server processes used persistent HTTP/1.1 connections over loopback. After warm-up, the client requested a small JSON response. Each value is the median of three runs.
 
-| 并发 | 原 Route + JSON QPS | ServeJSON QPS | Gin QPS | ServeJSON P99 | Gin P99 |
+| Concurrent clients | Original Route + JSON QPS | ServeJSON QPS | Gin QPS | ServeJSON P99 | Gin P99 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 96 | 97,370 | 98,497 | 97,619 | 4.401 ms | 4.565 ms |
 | 384 | 102,158 | 108,778 | 108,868 | 13.743 ms | 12.480 ms |
 | 768 | 106,529 | 107,413 | 106,304 | 26.396 ms | 22.725 ms |
 
-384 并发时相对原版的中位吞吐提高 6.5%。两框架的吞吐接近，768 并发时 OmniFlux 尾延迟更高。数据未达到 100 倍目标。详见[性能剖析、测试记录与复测方法](benchmarks/README.md)。
+At 384 concurrent clients, `ServeJSON` improved median throughput by 6.5% over the original OmniFlux implementation. Throughput was close to Gin's. At 768 concurrent clients, OmniFlux had higher P99 latency. These results fall short of the 100× target. See the [profiles, raw results, and reproduction steps (Chinese)](benchmarks/README.md).
 
-## 验证
+## Verification
 
 ```bash
 go doc .
@@ -223,6 +240,8 @@ go vet ./...
 go test -race -cover ./...
 ```
 
-集成测试使用临时回环端口和 stdio 子进程。性能测试放在[独立模块](benchmarks/README.md)。本版是一次破坏性重构，早期原型的路由和中间件接口已移除。已有的标准 HTTP 处理器可以通过 `flux.HTTP` 挂载，或用 `service.WithFallback(handler)` 接管未知路径。
+Integration tests use ephemeral loopback ports and stdio subprocesses. Benchmarks live in a [separate module](benchmarks/README.md).
 
-[容器构建](Dockerfile) · [三副本部署示例](deploy/kubernetes.yaml) · [MIT 许可证](LICENSE)
+This release removes the routing and middleware APIs from earlier prototypes. Mount existing standard HTTP handlers with `flux.HTTP`, or delegate unmatched paths to `service.WithFallback(handler)`.
+
+[Container build](Dockerfile) · [Three-replica deployment](deploy/kubernetes.yaml) · [MIT license](LICENSE)
