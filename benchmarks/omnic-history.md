@@ -1,6 +1,6 @@
 # 历史测试，Omnic v0.1.1 切换性能报告
 
-本报告记录从 Segment 切换到 [Omnic v0.1.1](https://github.com/herlanai/omnic/tree/v0.1.1) 时的历史结果。复测命令使用 [go.mod](go.mod) 当前固定的版本。对照为切换前保存的 OmniFlux + Segment v0.5.4 基准程序和默认 JSON 配置的 Gin v1.12.0。Apple M2 Max、macOS arm64、Go 1.27.5、GOMAXPROCS=12。两版使用相同的路由、请求体和响应校验，五轮轮换顺序，以下为中位数。
+本报告记录从 Segment 切换到 [Omnic v0.1.1](https://github.com/herlanai/omnison/tree/v0.1.1) 时的历史结果。复测命令使用 [go.mod](go.mod) 当前固定的版本。对照为切换前保存的 OmniFlux + Segment v0.5.4 基准程序和默认 JSON 配置的 Gin v1.12.0。Apple M2 Max、macOS arm64、Go 1.27.5、GOMAXPROCS=12。两版使用相同的路由、请求体和响应校验，五轮轮换顺序，以下为中位数。
 
 ## 96 并发下的 HTTP 吞吐
 
@@ -46,7 +46,7 @@ Omnic 自行管理解码字符串的生命周期。框架直接传入临时读�
 
 ## 复测
 
-从仓库根目录运行。compare.sh 交替运行当前程序和 Gin。若已保存旧版基准程序，可把它的路径作为第二个参数加入对照。历史结果使用切换前保存的二进制，当前源码中的编解码基准只依赖 Omnic 和标准库。
+从仓库根目录运行。compare.sh 交替运行当前程序和 Gin。若已保存旧版基准程序，可把它的路径作为第二个参数加入对照。历史结果使用切换前保存的二进制，当前源码中的编解码基准只依赖 Omnison 和标准库。
 
 ```bash
 cd benchmarks

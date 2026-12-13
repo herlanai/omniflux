@@ -14,12 +14,12 @@ import (
 
 	flux "github.com/herlanai/omniflux"
 	"github.com/herlanai/omniflux/fluxlog"
-	"github.com/rs/zerolog"
+	"github.com/herlanai/omnilog"
 )
 
 func TestAccess(t *testing.T) {
 	var out bytes.Buffer
-	log := fluxlog.New(&out).With().Str("service", "test").Logger()
+	log := fluxlog.New(&out).With(slog.String("service", "test"))
 	app := flux.Around(flux.Compile(
 		flux.Route("GET /users/{id}", func(flux.Context) flux.Reply { return flux.Text(201, "ok") }),
 		flux.Route("GET /failure", func(flux.Context) flux.Reply { panic("hidden") }),
@@ -84,7 +84,8 @@ func TestConcurrentAccess(t *testing.T) {
 		}
 	}
 	out.Reset()
-	fluxlog.Access(log.Level(zerolog.ErrorLevel))(hNoContent()).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	log.SetLevel(omnilog.ErrorLevel)
+	fluxlog.Access(log)(hNoContent()).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
 	if out.Len() != 0 {
 		t.Fatal(out.String())
 	}
@@ -163,7 +164,12 @@ func TestTraceLogs(t *testing.T) {
 	slog.SetDefault(logger)
 	defer slog.SetDefault(previous)
 	app := flux.Around(flux.Compile(flux.GET("/", func(c flux.Context) flux.Reply {
-		log.Info().Ctx(c).Msg("zerolog")
+		log.Info().Ctx(c).Msg("omnilog")
+		derived, cancel := context.WithCancel(c.Context)
+		defer cancel()
+		log.Info().Ctx(derived).Msg("derived")
+		slog.InfoContext(derived, "derived slog")
+		log.Bind(derived).Info().Ctx(c).Msg("bound native")
 		slog.InfoContext(c, "slog")
 		c.Logger().Info("bound")
 		c.Logger().InfoContext(c, "bound with context")
@@ -175,7 +181,7 @@ func TestTraceLogs(t *testing.T) {
 	app.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	want := w.Result().Header.Get(flux.TraceHeader)
 	lines := bytes.Split(bytes.TrimSpace(out.Bytes()), []byte{'\n'})
-	if len(lines) != 8 || want == "" {
+	if len(lines) != 11 || want == "" {
 		t.Fatal(w, out.String())
 	}
 	for _, line := range lines {
@@ -188,5 +194,30 @@ func TestTraceLogs(t *testing.T) {
 	logger.Info("outside a request")
 	if strings.Contains(out.String(), "trace_id") {
 		t.Fatal(out.String())
+	}
+}
+
+func TestOmniLogOptions(t *testing.T) {
+	var out bytes.Buffer
+	log := fluxlog.New(&out, omnilog.BufferSize(4096), omnilog.MinLevel(omnilog.WarnLevel))
+	app := fluxlog.Access(log)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	send := func() { app.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil)) }
+	send()
+	log.SetLevel(omnilog.InfoLevel)
+	send()
+	if out.Len() != 0 {
+		t.Fatal("buffered log written before flush")
+	}
+	if err := log.Flush(); err != nil || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"status":200`) {
+		t.Fatal(err, out.String())
+	}
+
+	var failure error
+	broken := fluxlog.New(shortWriter{}, omnilog.OnError(func(err error) { failure = err }))
+	fluxlog.Access(broken)(hNoContent()).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	if failure != io.ErrShortWrite {
+		t.Fatalf("missing access log error: %v", failure)
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -47,7 +47,7 @@ func run(endpoint, name string, out io.Writer) error {
 		if result.IsError {
 			return fmt.Errorf("greet returned a tool error: %v", result.Content)
 		}
-		return omnic.NewLineEncoder(out).Encode(result.StructuredContent)
+		return omnison.NewLineEncoder(out).Encode(result.StructuredContent)
 	}
 	return fmt.Errorf("server does not advertise greet")
 }

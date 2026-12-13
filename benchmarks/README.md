@@ -2,7 +2,7 @@
 
 测试环境为 Apple M2 Max、macOS arm64、Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。服务端和负载生成器为独立进程，使用同一台机器的 CPU 和本机 TCP 回环。默认两端 GOMAXPROCS 均为 12。HTTP/1.1 长连接，每个客户端等待上一次请求完成后再发下一次。没有启用 TLS、访问日志、恢复中间件、模型调用或响应缓存。
 
-下方历史数据采集于默认生成 `trace_id` 之前。当前版本的 HTTP 基准包含请求上下文、ID 生成和响应头写入开销。
+当前基准使用 [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4)。下方历史数据采集于更名和默认生成 `trace_id` 之前。当前版本的 HTTP 基准包含请求上下文、ID 生成和响应头写入开销。
 
 ## 小 JSON GET
 
@@ -27,7 +27,7 @@
 
 ## 框架改动
 
-- [ServeJSON](../json_binding.go) 适合成功时固定返回 200 的 JSON 接口。它保留 Context，用 Omnic 直接追加到临时缓冲区，编码成功才提交响应。每份缓冲区自带 256 字节空间，扩容时才更新切片，Write 返回后清理。大于 64 KiB 的缓冲区不复用。需要自定义状态或响应头时继续使用 Route + Reply，已有接口不必迁移。
+- [ServeJSON](../json_binding.go) 适合成功时固定返回 200 的 JSON 接口。它保留 Context，用 Omnison 直接追加到临时缓冲区，编码成功才提交响应。每份缓冲区自带 256 字节空间，扩容时才更新切片，Write 返回后清理。大于 64 KiB 的缓冲区不复用。需要自定义状态或响应头时继续使用 Route + Reply，已有接口不必迁移。
 - AcceptJSON 直接解码到输入值，避免指针套指针，并在解码前拒绝顶层 null。操作上下文只在交给业务函数时转换为标准 context.Context。Recover 可直接复用外层访问观察器的响应状态。
 - [五轮并发微基准](concurrency-router.txt)中，ServeJSON 为 34.65 ns/op、32 B、2 次分配，Route + JSON 为 36.49 ns/op、48 B、3 次分配，Gin 为 88.35 ns/op、64 B、4 次分配。并行基准用总耗时除以操作数，不能直接换算成网络 QPS 或单请求延迟。
 - [五轮聊天 POST](concurrency-post.txt)采用独立连接，客户端和服务端同进程，96 并发、3,988 字节、32 条消息。优化前后中位吞吐从 55,949 到 56,616 QPS，差异约 1.2%。单独测处理器从 3.427 到 3.344 µs，分配从 1,817 B 和 10 次降到 1,721 B 和 8 次。此组与分进程 GET 的测法不同。
@@ -43,6 +43,10 @@
 | 12 | 108,349 | 107,508 | 12.929 ms | 13.619 ms |
 
 此组中将服务端并行度从 12 降到 4 后，OmniFlux 中位吞吐增加 4.9%，P99 降低 31.3%。客户端和服务端仍共享物理 CPU，两边都从较低并行度获益。这个结果只适用于本次工作负载。框架不会改写全局调度配置。部署时可按容器 CPU 配额和真实业务负载逐档验证，尤其要单独测 CPU 密集型业务。
+
+## 访问日志复测
+
+在 `benchmarks` 目录运行 `go test -run '^$' -bench '^BenchmarkAccess$' -benchmem -benchtime=250ms -count=5`。每个请求经过路由和追踪 ID 生成，写一条访问日志。`Buffered/Fluxlog` 使用通用 `fluxlog.NewBuffer`，`Buffered/OmniLogBuffer` 使用 OmniLog 自带的 `omnilog.BufferSize`。两者均使用 64 KiB 缓冲区，计时包含末尾的 Flush。历史日志数据对应旧后端。
 
 ## 复测方法
 

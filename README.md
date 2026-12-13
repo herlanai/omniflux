@@ -14,7 +14,7 @@ app := flux.Compile(
 )
 ```
 
-这里的 `flux` 是 `github.com/herlanai/omniflux` 的导入别名。HTTP 传输使用 Go 标准库，JSON 编解码使用 [Omnic v0.1.3](https://github.com/herlanai/omnic/tree/v0.1.3)。可选的 [mcpflux](mcpflux/mcp.go) 适配层使用[官方 Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1。
+这里的 `flux` 是 `github.com/herlanai/omniflux` 的导入别名。HTTP 传输使用 Go 标准库，JSON 编解码使用 [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4)。可选的 [mcpflux](mcpflux/mcp.go) 适配层使用[官方 Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1。
 
 [设计与部署](docs/architecture.md) · [完整服务](examples/hello/main.go) · [智能体客户端](examples/agent/main.go) · [性能报告](benchmarks/README.md)
 
@@ -188,15 +188,17 @@ app := flux.Compile(hooks, flux.GET("/readyz", srv.Ready))
 
 ## 结构化日志
 
-导入 `github.com/herlanai/omniflux/fluxlog`，业务日志可以继续使用标准库 slog。
+`github.com/herlanai/omniflux/fluxlog` 使用 [OmniLog v0.0.1](https://github.com/herlanai/omnilog/tree/v0.0.1) 输出 JSON Lines。业务日志可以继续使用标准库 `slog`。
 
 ```go
-logger := fluxlog.New(os.Stderr).With().Str("service", "orders").Logger()
-slog.SetDefault(fluxlog.Slog(logger))
+logger := fluxlog.New(os.Stderr).With(slog.String("service", "orders"))
+slog.SetDefault(logger.Slog())
 handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Recover)
 ```
 
 `fluxlog.Access` 和 `flux.AccessLog` 都会输出 `trace_id`。`ctx.Logger().Info(...)` 直接绑定当前 ID。使用上述适配器后，`slog.InfoContext(ctx, ...)` 和 `logger.Info().Ctx(ctx).Msg(...)` 也会自动附带该字段。使用其他 slog 后端时，可用 `slog.New(fluxlog.TraceHandler(handler))` 包装。全局 `slog.Info(...)` 没有请求上下文，无法自动关联请求。
+
+`fluxlog.New` 返回 `*omnilog.Logger`，默认记录 Info 及以上级别，时间为 UTC RFC3339。已有的 `fluxlog.Slog(logger)` 仍然可用。绑定字段改用 `logger.With(slog.String("service", "orders"))`，动态调级使用 `logger.SetLevel(omnilog.WarnLevel)`，子日志器共享级别设置。
 
 每条访问日志包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
 

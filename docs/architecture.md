@@ -70,19 +70,19 @@ MCP 有状态会话可能跨多个 HTTP 请求。适配器把当前 HTTP 追踪 
 
 ## JSON 编解码
 
-HTTP 和智能体示例输出采用 [Omnic v0.1.3](https://github.com/herlanai/omnic/tree/v0.1.3)。MCP 封包和 schema 校验由 [Go SDK v1.9.1](https://github.com/modelcontextprotocol/go-sdk/releases/tag/v1.9.1) 负责。SDK 内部仍间接使用 Segment。单独导入 OmniFlux 的 HTTP 核心不需要 Segment。
+HTTP 和智能体示例输出采用 [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4)。MCP 封包和 schema 校验由 [Go SDK v1.9.1](https://github.com/modelcontextprotocol/go-sdk/releases/tag/v1.9.1) 负责。SDK 内部仍间接使用 Segment。单独导入 OmniFlux 的 HTTP 核心不需要 Segment。
 
-- [Context.Decode 和 AcceptJSON](../json_binding.go) 使用 omnic.UnmarshalStrict，拒绝无效 UTF-8、未知结构体字段和尾随内容。AcceptJSON 在解码前拒绝顶层 null，直接将请求体解码为输入类型。Context.Decode 仍允许 JSON null。普通字符串在请求缓冲区归还后仍然有效。自定义 UnmarshalJSON 如需保留传入字节，仍要自行复制。
-- [JSON 与 SSE](../reply.go) 使用 omnic.Marshal，生成由调用方持有的字节切片。ServeJSON 与 AcceptJSON 直接写出成功响应时使用 omnic.Append 复用临时缓冲区，编码成功后才提交响应，Write 返回后才允许复用。每个响应缓冲区带有独立的 256 字节存储，扩容后才更新复用的切片。读写池只复用容量不超过 64 KiB 的缓冲区，归还前清理已用区域。该阈值不限制请求大小，外部入口仍需 MaxBody。
-- Omnic 原生处理常见结构体、切片和 omitzero，并为 `map[string]string` 提供专用编码路径。部分复杂类型会走库内标准库兼容路径。结构体基准的结果不一定适用于动态对象。Map 键排序和 HTML 转义由编码器处理。示例客户端使用 omnic.NewLineEncoder，每条结果追加一个换行符。
+- [Context.Decode 和 AcceptJSON](../json_binding.go) 使用 omnison.UnmarshalStrict，拒绝无效 UTF-8、未知结构体字段和尾随内容。AcceptJSON 在解码前拒绝顶层 null，直接将请求体解码为输入类型。Context.Decode 仍允许 JSON null。普通字符串在请求缓冲区归还后仍然有效。自定义 UnmarshalJSON 如需保留传入字节，仍要自行复制。
+- [JSON 与 SSE](../reply.go) 使用 omnison.Marshal，生成由调用方持有的字节切片。ServeJSON 与 AcceptJSON 直接写出成功响应时使用 omnison.Append 复用临时缓冲区，编码成功后才提交响应，Write 返回后才允许复用。每个响应缓冲区带有独立的 256 字节存储，扩容后才更新复用的切片。读写池只复用容量不超过 64 KiB 的缓冲区，归还前清理已用区域。该阈值不限制请求大小，外部入口仍需 MaxBody。
+- Omnison 原生处理常见结构体、切片和 omitzero，并为 `map[string]string` 提供专用编码路径。部分复杂类型会走库内标准库兼容路径。结构体基准的结果不一定适用于动态对象。Map 键排序和 HTML 转义由编码器处理。示例客户端使用 omnison.NewLineEncoder，每条结果追加一个换行符。
 
 ## 访问日志
 
 [flux.Observe](../middleware.go) 将追踪 ID、方法、路由模板、状态、响应体字节数、耗时与中断标记传给并发安全的回调，同时传入请求上下文。把访问日志放在 Recover 外层，以看到恢复后的 500。两层相邻时共享同一份响应状态，避免嵌套统计。流式请求结束时记录，已经提交后发生中断则保留原状态并设置 aborted。无可用状态时用 0，字节计数不含头部和连接劫持之后的流量。
 
-[fluxlog](../fluxlog/fluxlog.go) 使用 [zerolog v1.35.1](https://github.com/rs/zerolog/releases/tag/v1.35.1)。Access 按状态选用 info、warn 或 error，支持按 URL.Path 精确跳过探针。默认不读取请求体、查询字符串、真实路径参数和代理头。请求 ID 等外部字段需要调用方先验证。New 默认逐条同步写，多个 goroutine 应共享同一个 logger。Slog 适配器在日志上下文中读取追踪 ID。`ctx.Logger()` 直接绑定该字段。`flux.AccessLog` 仍可直接使用任意 slog.Handler。
+[fluxlog](../fluxlog/fluxlog.go) 使用 [OmniLog v0.0.1](https://github.com/herlanai/omnilog/tree/v0.0.1)。`fluxlog.Access` 将 `flux.Access` 传给 `logger.Access`，由 OmniLog 按状态选用 info、warn 或 error，支持按 URL.Path 精确跳过探针。默认不读取请求体、查询字符串、真实路径参数和代理头。请求 ID 等外部字段需要调用方先验证。New 默认逐条同步写，多个 goroutine 应共享同一个 logger。`fluxlog.New` 配置 `omnilog.TraceSource(flux.TraceID)`，原生事件与 `logger.Slog()` 均能从派生的标准上下文中读取追踪 ID。`ctx.Logger()` 直接绑定该字段。`flux.AccessLog` 仍可直接使用任意 slog.Handler。
 
-吞吐敏感时可把 fluxlog.NewBuffer(out, 64<<10) 交给 fluxlog.New。缓冲区满时写入下游，下游阻塞仍会传递给请求。应用应按容许的可见延迟定期调用 Flush，停服排空后再调用并检查错误。进程异常退出可能丢失未刷出的记录，示例服务使用同步输出。库不启动后台线程，也不改动全局日志设置。
+需要批量输出时可用 `logger := fluxlog.New(out, omnilog.BufferSize(64<<10))`。非阻塞的错误回调可通过 `omnilog.OnError` 设置。已有的 `fluxlog.NewBuffer` 仍可独立使用，避免叠加两层缓冲。缓冲区满时写入下游，下游阻塞仍会传递给请求。应用应按容许的可见延迟定期调用 `logger.Flush()`，停服排空后再调用并检查错误。进程异常退出可能丢失未刷出的记录，示例服务使用同步输出。库不启动后台线程，也不改动全局日志设置。
 
 ## HTTP 约定
 
@@ -103,7 +103,7 @@ HTTP 和智能体示例输出采用 [Omnic v0.1.3](https://github.com/herlanai/o
 | Stateful | 需要会话相关交互 | 开启 Options.Stateful，按 Mcp-Session-Id 路由到所属副本。空闲超时 10 分钟。副本丢失后须重新初始化 |
 | stdio | 本地智能体启动子进程 | 标准输出仅用于协议，日志写标准错误。HTTP 的鉴权和限流不会生效 |
 
-Publish 只将选定的操作公开为工具，SDK 从类型推导 schema。HTTP 采用 Omnic 严格解码，MCP 另有 schema 校验，两者对字段缺失、大小写等情况的处理可能不同。必须把必填项、业务约束、租户权限放在共享函数中。InvalidInput 文本对外可见，普通内部错误隐藏细节。高级需求可以直接使用 SDK 的 AddTool、AddResource、AddPrompt 和 AddReceivingMiddleware。
+Publish 只将选定的操作公开为工具，SDK 从类型推导 schema。HTTP 采用 Omnison 严格解码，MCP 另有 schema 校验，两者对字段缺失、大小写等情况的处理可能不同。必须把必填项、业务约束、租户权限放在共享函数中。InvalidInput 文本对外可见，普通内部错误隐藏细节。高级需求可以直接使用 SDK 的 AddTool、AddResource、AddPrompt 和 AddReceivingMiddleware。
 
 HTTP 层的身份信息需要显式传入 MCP RPC 层。真实部署应在两个入口验证身份，使用 SDK 的认证机制或专门的 RPC 中间件提供可信身份，按工具与租户授权。不要把模型提供的参数当成身份。不带 Origin 的客户端也需要认证。默认拒绝带 Origin 的请求，浏览器接入需显式列入 AllowedOrigins，并在入口配置相应的 CORS 预检。示例没有实现 OAuth、审计存储或外部密钥管理。
 

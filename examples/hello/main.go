@@ -47,6 +47,8 @@ func main() {
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	logger := fluxlog.New(os.Stderr)
+	slog.SetDefault(logger.Slog())
 	hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
 	tools := mcpflux.New("omniflux-hello", "0.1.0")
 	mcpflux.Publish(tools, hello)
@@ -73,8 +75,6 @@ func main() {
 		flux.GET("/readyz", srv.Ready),
 		api, agent.Through(flux.Capacity(64)),
 	)
-	logger := fluxlog.New(os.Stderr)
-	slog.SetDefault(fluxlog.Slog(logger))
 	slog.Info("listening", "address", *addr)
 	if err := srv.ListenAndServe(ctx, flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Recover)); err != nil {
 		log.Fatal(err)

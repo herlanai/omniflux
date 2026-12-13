@@ -7,7 +7,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 type message struct {
@@ -50,7 +50,7 @@ func BenchmarkJSON(b *testing.B) {
 		decode func([]byte, any) error
 	}{
 		{"Std", json.Marshal, strictStandard},
-		{"Omnic", omnic.Marshal, omnic.UnmarshalStrict},
+		{"Omnison", omnison.Marshal, omnison.UnmarshalStrict},
 	} {
 		for _, tc := range []struct {
 			name string

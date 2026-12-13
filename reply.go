@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 // Reply describes a response before the HTTP boundary commits it.
@@ -55,7 +55,7 @@ func Text(status int, text string) Reply {
 
 // JSON encodes v before sending headers. Encoding errors result in a bare 500.
 func JSON(status int, v any) Reply {
-	data, err := omnic.Marshal(v)
+	data, err := omnison.Marshal(v)
 	if err != nil {
 		return Empty(http.StatusInternalServerError)
 	}
@@ -90,7 +90,7 @@ func Event(w http.ResponseWriter, name string, v any) error {
 	if strings.ContainsAny(name, "\r\n") {
 		return errors.New("omniflux: invalid event name")
 	}
-	data, err := omnic.Marshal(v)
+	data, err := omnison.Marshal(v)
 	if err != nil {
 		return err
 	}

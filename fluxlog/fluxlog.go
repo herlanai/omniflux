@@ -8,55 +8,27 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"sync"
 
 	flux "github.com/herlanai/omniflux"
-	"github.com/rs/zerolog"
+	"github.com/herlanai/omnilog"
 )
 
-// New writes timestamped JSON lines synchronously. A nil output selects stderr.
-// Events using Ctx automatically include the current trace_id.
-// Reuse one logger across goroutines to serialize writes even on unsafe sinks.
-func New(out io.Writer) zerolog.Logger {
-	if out == nil {
-		out = os.Stderr
-	}
-	// Files and Buffer already synchronize writes. Avoid a second lock.
-	switch out.(type) {
-	case *os.File, *Buffer:
-	default:
-		if out != io.Discard {
-			out = zerolog.SyncWriter(out)
-		}
-	}
-	return zerolog.New(out).Hook(traceHook{}).With().Timestamp().Logger()
+// New configures OmniLog to recover trace IDs from derived Go contexts.
+// A nil output selects stderr. Options can override the defaults.
+func New(out io.Writer, opts ...omnilog.Option) *omnilog.Logger {
+	return omnilog.New(out, append([]omnilog.Option{omnilog.TraceSource(flux.TraceID)}, opts...)...)
 }
 
-// Slog connects standard library logging to the same output, fields and levels.
-func Slog(log zerolog.Logger) *slog.Logger {
-	return slog.New(TraceHandler(zerolog.NewSlogHandler(log)))
-}
+// Slog exposes the same OmniLog backend through the standard library.
+func Slog(log *omnilog.Logger) *slog.Logger { return log.Slog() }
 
-// Access logs one JSON event per exchange. Exact paths in skipPaths bypass
-// instrumentation entirely. No proxy headers, query parameters or path values
-// are copied into the event. Logger hooks can read the request context.
-func Access(log zerolog.Logger, skipPaths ...string) flux.Layer {
-	observe := flux.Observe(func(ctx context.Context, e flux.Access) {
-		level := zerolog.InfoLevel
-		if e.Aborted || e.Status >= 500 {
-			level = zerolog.ErrorLevel
-		} else if e.Status >= 400 {
-			level = zerolog.WarnLevel
-		}
-		ev := log.WithLevel(level)
-		if ev == nil {
-			return
-		}
-		ev.Ctx(markedContext{ctx}).Str("trace_id", e.TraceID).Str("method", e.Method).Str("route", e.Route).
-			Int("status", e.Status).Int64("bytes", e.Bytes).
-			Int64("duration_ns", e.Duration.Nanoseconds()).Bool("aborted", e.Aborted).
-			Msg("request")
+// Access records one JSON event per exchange using the matched route template.
+// Exact paths in skipPaths bypass observation. Configure omnilog.OnError
+// on the logger to receive write failures.
+func Access(log *omnilog.Logger, skipPaths ...string) flux.Layer {
+	observe := flux.Observe(func(_ context.Context, e flux.Access) {
+		_ = log.Access(omnilog.Access(e))
 	})
 	if len(skipPaths) == 0 {
 		return observe

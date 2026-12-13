@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/herlanai/omnic"
+	"github.com/herlanai/omnison"
 )
 
 const maxScratch = 64 << 10
@@ -54,19 +54,19 @@ func decodeJSON(r *http.Request, dst any, rejectNull bool) error {
 	if buf.Len() == 0 {
 		return io.EOF
 	}
-	// Omnic owns the decoded strings, so the reader buffer can be reused.
+	// Omnison owns the decoded strings, so the reader buffer can be reused.
 	data := buf.Bytes()
 	if rejectNull && bytes.Equal(bytes.Trim(data, " \n\r\t"), []byte("null")) {
 		return errNullInput
 	}
-	return omnic.UnmarshalStrict(data, dst)
+	return omnison.UnmarshalStrict(data, dst)
 }
 
 // A typed operation owns its response through Write. Public Reply bodies
 // remain caller-owned and never borrow this buffer.
 func writeResult(w http.ResponseWriter, v any) {
 	slot := responseBuffers.Get().(*responseBuffer)
-	body, err := omnic.Append(slot.data, v)
+	body, err := omnison.Append(slot.data, v)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
