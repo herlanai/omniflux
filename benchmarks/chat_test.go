@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -17,17 +19,13 @@ import (
 
 // BenchmarkChatPOST includes client, TCP, HTTP parsing, JSON decode and encode,
 // and full response validation. Neither server performs a model request.
-func BenchmarkChatPOST(b *testing.B) { chatPOST(b, false) }
+func BenchmarkChatPOST(b *testing.B) { chatPOST(b, false, conversationFixture()) }
 
 // BenchmarkChatDedicated gives each worker its own HTTP connection pool.
 // This removes contention on the shared client transport's idle list.
-func BenchmarkChatDedicated(b *testing.B) { chatPOST(b, true) }
+func BenchmarkChatDedicated(b *testing.B) { chatPOST(b, true, conversationFixture()) }
 
-func chatPOST(b *testing.B, dedicated bool) {
-	wire, err := json.Marshal(conversationFixture())
-	if err != nil {
-		b.Fatal(err)
-	}
+func chatHandlers() []subject {
 	echo := flux.Define("echo", "Echo a conversation", func(_ context.Context, in chat) (chat, error) { return in, nil })
 	app := flux.Compile(flux.AcceptJSON("/chat", echo).Through(flux.MaxBody(1 << 20)))
 	g := gin.New()
@@ -40,12 +38,32 @@ func chatPOST(b *testing.B, dedicated bool) {
 		}
 		c.JSON(200, in)
 	})
-	for _, tc := range []struct {
-		name    string
-		handler http.Handler
-	}{{"OmniFlux", app}, {"Gin", g}} {
+	return []subject{{"OmniFlux", app}, {"Gin", g}}
+}
+
+// Longer, distinct messages exercise buffers above the small JSON pool limit.
+func longConversation() chat {
+	in := conversationFixture()
+	for i := range in.Messages {
+		m := &in.Messages[i]
+		if i%2 == 1 {
+			m.Role = "assistant"
+		}
+		m.Content = fmt.Sprintf("Turn %d. ", i) + strings.Repeat(m.Content+" ", 44)
+	}
+	return in
+}
+
+func BenchmarkLongChatDedicated(b *testing.B) { chatPOST(b, true, longConversation()) }
+
+func chatPOST(b *testing.B, dedicated bool, input chat) {
+	wire, err := json.Marshal(input)
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, tc := range chatHandlers() {
 		b.Run(tc.name, func(b *testing.B) {
-			server := serveLoopback(b, tc.handler)
+			server := serveLoopback(b, tc.h)
 			defer server.Close()
 			shared := &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 128}, Timeout: 3 * time.Second}
 			defer shared.CloseIdleConnections()
@@ -86,20 +104,33 @@ func chatPOST(b *testing.B, dedicated bool) {
 // BenchmarkChatHandler isolates the handler from sockets and client overhead.
 // Each iteration gets a fresh body cursor over identical, immutable JSON.
 func BenchmarkChatHandler(b *testing.B) {
-	wire, err := json.Marshal(conversationFixture())
+	benchmarkChatHandler(b, conversationFixture())
+}
+
+func BenchmarkLongChatHandler(b *testing.B) { benchmarkChatHandler(b, longConversation()) }
+
+func benchmarkChatHandler(b *testing.B, input chat) {
+	wire, err := json.Marshal(input)
 	if err != nil {
 		b.Fatal(err)
 	}
-	echo := flux.Define("echo", "Echo a conversation", func(_ context.Context, in chat) (chat, error) { return in, nil })
-	app := flux.Compile(flux.AcceptJSON("/chat", echo).Through(flux.MaxBody(1 << 20)))
+	for _, tc := range chatHandlers() {
+		b.Run(tc.name, func(b *testing.B) {
+			chatHandler(b, tc.h, wire)
+		})
+	}
+}
+
+func chatHandler(b *testing.B, app http.Handler, wire []byte) {
 	r := httptest.NewRequest(http.MethodPost, "/chat", bytes.NewReader(wire))
 	r.Header.Set("Content-Type", "application/json")
 	w := &sink{header: make(http.Header)}
 	reader := bytes.NewReader(wire)
 	body := io.NopCloser(reader)
-	app.ServeHTTP(w, r)
-	if w.code != 200 {
-		b.Fatal(w.code)
+	check := httptest.NewRecorder()
+	app.ServeHTTP(check, r)
+	if check.Code != 200 || !bytes.Equal(check.Body.Bytes(), wire) {
+		b.Fatal("invalid chat response", check.Code)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()

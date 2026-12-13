@@ -19,7 +19,8 @@ const (
 
 // Context carries the caller's deadline, cancellation and values alongside
 // transport metadata. Request is non-nil for HTTP endpoints only. Keep the
-// request and its body within the lifetime of the handler.
+// request and its body within the lifetime of the handler. Native routes
+// may reuse the request after return. Copy metadata for background work.
 type Context struct {
 	context.Context
 	Request   *http.Request

@@ -68,7 +68,7 @@ func TestJSONBufferIsolation(t *testing.T) {
 	expected := map[string]string{}
 	for i := range 96 {
 		id := fmt.Sprint(i)
-		size := []int{16, 128, 4096, 16385, 70000}[i%5]
+		size := []int{16, 128, 4096, 16385, 70000, 132000}[i%6]
 		content := id + strings.Repeat("x", size)
 		if i%2 == 0 {
 			content += "<>&\u2028\u2029云"
@@ -91,6 +91,30 @@ func TestJSONBufferIsolation(t *testing.T) {
 	for id, want := range expected {
 		if retained[id] != want {
 			t.Errorf("input %s changed after return", id)
+		}
+	}
+}
+
+func TestLargeJSONBoundaries(t *testing.T) {
+	const limit = 300 << 10
+	echo := flux.DefineContext("echo", "Echo a string", func(_ flux.Context, s string) (string, error) {
+		return s, nil
+	})
+	app := flux.Compile(flux.AcceptJSON("/", echo).Through(flux.MaxBody(limit)))
+	for _, n := range []int{64 << 10, 65537, 128 << 10, 256 << 10, 262145, limit, limit + 1} {
+		input := `"` + strings.Repeat("a", n-2) + `"`
+		for _, length := range []int64{int64(n), -1} {
+			r := httptest.NewRequest("POST", "/", strings.NewReader(input))
+			r.ContentLength = length
+			w := httptest.NewRecorder()
+			app.ServeHTTP(w, r)
+			if n > limit {
+				if w.Code != http.StatusRequestEntityTooLarge {
+					t.Errorf("size %d, content length %d: status %d", n, length, w.Code)
+				}
+			} else if w.Code != http.StatusOK || w.Body.String() != input {
+				t.Errorf("size %d, content length %d: status %d, received %d bytes", n, length, w.Code, w.Body.Len())
+			}
 		}
 	}
 }

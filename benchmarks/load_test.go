@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -41,6 +42,10 @@ func sweep(t *testing.T, round, clients int, name string, h http.Handler) {
 }
 
 func measure(t *testing.T, round, clients int, name, base string) {
+	measureBatches(t, round, clients, name, base, 1, false)
+}
+
+func measureBatches(t *testing.T, round, clients int, name, base string, depth int, pipeline bool) {
 	// Establish dedicated connections in batches to keep the listener's
 	// initial connection backlog out of the steady-state HTTP measurement.
 	dialing := make(chan struct{}, 16)
@@ -64,28 +69,46 @@ func measure(t *testing.T, round, clients int, name, base string) {
 	ready.Add(clients)
 	start := make(chan struct{})
 	var until time.Time
-	pool := make([]*http.Transport, clients)
+	wire := pipeline || os.Getenv("OMNIFLUX_WIRE") == "1"
+	traced := name != "Plain" && name != "Gin" && !strings.HasPrefix(name, "Gin-P")
+	closeClients := make([]func(), clients)
 	times := make([][]time.Duration, clients)
 	failures := make([]int, clients)
 	for i := range clients {
 		done.Go(func() {
-			transport := &http.Transport{MaxConnsPerHost: 1}
-			pool[i] = transport
-			client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
 			dialing <- struct{}{}
-			if err := request(client); err != nil {
-				t.Errorf("%s warmup failed: %v", name, err)
+			var call func() error
+			var err error
+			if wire {
+				call, closeClients[i], err = wireProbe(base, traced, depth)
+			} else {
+				transport := &http.Transport{MaxConnsPerHost: 1}
+				client := &http.Client{Transport: transport, Timeout: 3 * time.Second}
+				closeClients[i] = transport.CloseIdleConnections
+				call = func() error { return request(client) }
+			}
+			if err == nil {
+				err = call()
 			}
 			<-dialing
+			if err != nil {
+				t.Errorf("%s warmup failed: %v", name, err)
+				ready.Done()
+				return
+			}
 			ready.Done()
 			<-start
 			var samples []time.Duration
 			var failed int
 			for now := time.Now(); now.Before(until); now = time.Now() {
-				if request(client) == nil {
+				if err := call(); err == nil {
 					samples = append(samples, time.Since(now))
 				} else {
 					failed++
+					if wire {
+						t.Errorf("%s: %v", name, err)
+						break
+					}
 				}
 			}
 			times[i], failures[i] = samples, failed
@@ -97,8 +120,10 @@ func measure(t *testing.T, round, clients int, name, base string) {
 	close(start)
 	done.Wait()
 	elapsed := time.Since(began)
-	for _, tr := range pool {
-		tr.CloseIdleConnections()
+	for _, closeClient := range closeClients {
+		if closeClient != nil {
+			closeClient()
+		}
 	}
 	var samples []time.Duration
 	failed := 0
@@ -111,7 +136,12 @@ func measure(t *testing.T, round, clients int, name, base string) {
 	}
 	slices.Sort(samples)
 	ms := func(p int) float64 { return float64(samples[(p*len(samples)-1)/100]) / float64(time.Millisecond) }
-	fmt.Printf("%d,%d,%s,%d,%d,%.0f,%.3f,%.3f\n", round, clients, name, len(samples)+failed, failed, float64(len(samples))/elapsed.Seconds(), ms(50), ms(99))
+	qps := float64(len(samples)*depth) / elapsed.Seconds()
+	if pipeline {
+		fmt.Printf("%d,%d,%d,%s,%d,%d,%.0f,%.3f,%.3f\n", round, clients, depth, name, len(samples)*depth, failed, qps, ms(50), ms(99))
+	} else {
+		fmt.Printf("%d,%d,%s,%d,%d,%.0f,%.3f,%.3f\n", round, clients, name, len(samples)+failed, failed, qps, ms(50), ms(99))
+	}
 	if failed != 0 {
 		t.Errorf("%s: %d failed responses", name, failed)
 	}

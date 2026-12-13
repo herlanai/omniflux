@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -154,14 +156,20 @@ func TestTraceErrorLogs(t *testing.T) {
 }
 
 func TestTraceIsolation(t *testing.T) {
-	app := flux.Compile(flux.HTTP("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(flux.TraceID(r.Context())))
-	})))
+	app := flux.Compile(
+		flux.HTTP("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(flux.TraceID(r.Context())))
+		})),
+		flux.GET("/native", func(c flux.Context) flux.Reply {
+			return flux.Text(200, flux.TraceID(c.Request.Context()))
+		}),
+	)
 	var ids sync.Map
 	var wg sync.WaitGroup
-	for range 32 {
+	for i := range 32 {
 		wg.Go(func() {
-			r := httptest.NewRequest("GET", "/", nil)
+			path := []string{"/", "/native"}[i%2]
+			r := httptest.NewRequest("GET", path, nil)
 			for range 64 {
 				w := httptest.NewRecorder()
 				app.ServeHTTP(w, r)
@@ -174,4 +182,119 @@ func TestTraceIsolation(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+// Native middleware and the endpoint may share a temporary request, but
+// derived Go contexts, independent request clones and response headers must
+// remain valid across subsequent calls.
+func TestNativeTraceLifetime(t *testing.T) {
+	type key struct{}
+	var saved context.Context
+	var clone *http.Request
+	var calls int
+	mw := func(c flux.Context, next flux.Next) flux.Reply {
+		if c.TraceID() != flux.TraceID(c.Request.Context()) || c.Value(key{}) != "parent" {
+			t.Fatal("trace or parent value missing")
+		}
+		reply := next(c)
+		if c.Request.Pattern != "GET /{id}" || c.Request.URL.Path != "/42" {
+			t.Fatal("request released before middleware returned")
+		}
+		return reply
+	}
+	app := flux.Compile(flux.GET("/{id}", func(c flux.Context) flux.Reply {
+		if calls == 0 {
+			saved = c.Request.Context()
+			clone = c.Request.Clone(saved)
+		}
+		calls++
+		return flux.Text(200, c.TraceID())
+	}).Through(mw))
+	parent, cancel := context.WithCancel(context.WithValue(t.Context(), key{}, "parent"))
+	defer cancel()
+	req := httptest.NewRequestWithContext(parent, "GET", "/42", nil)
+	first := httptest.NewRecorder()
+	app.ServeHTTP(first, req)
+	id := first.Body.String()
+	for range 32 {
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, req)
+		if w.Body.String() == id || w.Body.String() != w.Header().Get(flux.TraceHeader) {
+			t.Fatal("reused trace")
+		}
+	}
+	cancel()
+	if req.Context() != parent || flux.TraceID(parent) != "" || saved.Err() != context.Canceled ||
+		flux.TraceID(saved) != id || clone.URL.Path != "/42" || flux.TraceID(clone.Context()) != id ||
+		first.Header().Get(flux.TraceHeader) != id || !validGenerated(id) {
+		t.Fatal("request, trace or cancellation leaked across calls")
+	}
+}
+
+func TestTraceHTTPBoundary(t *testing.T) {
+	// A standard layer can hand the request to another goroutine that
+	// continues after the outer call returns, as http.TimeoutHandler does.
+	var captured *http.Request
+	layer := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			captured = r
+			next.ServeHTTP(w, r)
+		})
+	}
+	app := flux.Compile(flux.GET("/", func(c flux.Context) flux.Reply {
+		return flux.Text(200, c.TraceID())
+	}).Through(layer))
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	if captured == nil || captured.Pattern != "GET /" || flux.TraceID(captured.Context()) != w.Body.String() {
+		t.Fatal("released the request passed to an HTTP layer")
+	}
+}
+
+func TestTraceHeaderMutation(t *testing.T) {
+	var saved context.Context
+	app := flux.Compile(flux.GET("/", func(c flux.Context) flux.Reply {
+		saved = c.Request.Context()
+		return flux.Text(200, c.TraceID())
+	}))
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	w.Header()[flux.TraceHeader][0] = "overwritten"
+	if id := flux.TraceID(saved); id != w.Body.String() || !validGenerated(id) {
+		t.Fatal("response header mutation changed the request trace")
+	}
+}
+
+func TestNativeMultipartCleanup(t *testing.T) {
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("upload", "test.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = part.Write([]byte("test")); err != nil {
+		t.Fatal(err)
+	}
+	if err = form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var file *multipart.FileHeader
+	app := flux.Compile(flux.POST("/", func(c flux.Context) flux.Reply {
+		if err := c.Request.ParseMultipartForm(0); err != nil {
+			t.Fatal(err)
+		}
+		f := c.Request.MultipartForm
+		t.Cleanup(func() { _ = f.RemoveAll() })
+		file = f.File["upload"][0]
+		return flux.Empty(204)
+	}))
+	r := httptest.NewRequest("POST", "/", &body)
+	r.Header.Set("Content-Type", form.FormDataContentType())
+	app.ServeHTTP(httptest.NewRecorder(), r)
+	if f, err := file.Open(); err == nil {
+		f.Close()
+		t.Fatal("temporary upload survived native request cleanup")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
 }

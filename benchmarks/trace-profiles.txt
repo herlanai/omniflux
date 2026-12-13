@@ -1,0 +1,182 @@
+Baseline JSON handler allocations
+File: base
+Type: alloc_space
+Time: 2026-12-13 14:41:36 CST
+Showing nodes accounting for 6034.90MB, 99.61% of 6058.39MB total
+Dropped 66 nodes (cum <= 30.29MB)
+Showing top 7 nodes out of 10
+      flat  flat%   sum%        cum   cum%
+ 4479.37MB 73.94% 73.94%  4479.37MB 73.94%  net/http.(*Request).WithContext (inline)
+  684.02MB 11.29% 85.23%  5626.91MB 92.88%  github.com/herlanai/omniflux.traceRequest
+  452.51MB  7.47% 92.70%   463.53MB  7.65%  github.com/herlanai/omniflux.newTraceID
+     211MB  3.48% 96.18%   215.51MB  3.56%  github.com/herlanai/omniflux.writeResult
+     208MB  3.43% 99.61%   423.51MB  6.99%  github.com/herlanai/omniflux.ServeJSON[go.shape.struct { ID string "json:\"id\"" }].func2.1
+         0     0% 99.61%  6050.43MB 99.87%  github.com/herlanai/omniflux.(*Service).ServeHTTP
+         0     0% 99.61%  6050.93MB 99.88%  github.com/herlanai/omniflux/benchmarks.BenchmarkRouter.func1
+base server CPU
+File: base
+Type: cpu
+Time: 2026-12-13 14:41:51 CST
+Duration: 6.22s, Total samples = 20.34s (327.23%)
+Showing nodes accounting for 19.54s, 96.07% of 20.34s total
+Dropped 213 nodes (cum <= 0.10s)
+Showing top 10 nodes out of 66
+      flat  flat%   sum%        cum   cum%
+    14.96s 73.55% 73.55%     14.96s 73.55%  syscall.rawsyscalln
+     1.35s  6.64% 80.19%      1.35s  6.64%  runtime.pthread_cond_wait
+     1.27s  6.24% 86.43%      1.27s  6.24%  runtime.usleep
+     1.20s  5.90% 92.33%      1.20s  5.90%  runtime.kevent
+     0.59s  2.90% 95.23%      0.59s  2.90%  runtime.pthread_cond_signal
+     0.11s  0.54% 95.77%      0.11s  0.54%  runtime.madvise
+     0.03s  0.15% 95.92%      0.57s  2.80%  runtime.runqgrab
+     0.01s 0.049% 95.97%      1.06s  5.21%  runtime.lock2
+     0.01s 0.049% 96.02%      0.16s  0.79%  runtime.mallocgc
+     0.01s 0.049% 96.07%      0.20s  0.98%  runtime.markroot
+base server allocations
+File: base
+Type: alloc_space
+Time: 2026-12-13 14:41:57 CST
+Showing nodes accounting for 1.42GB, 96.11% of 1.47GB total
+Dropped 45 nodes (cum <= 0.01GB)
+Showing top 11 nodes out of 22
+      flat  flat%   sum%        cum   cum%
+    0.24GB 16.38% 16.38%     0.24GB 16.38%  net/textproto.readMIMEHeader
+    0.23GB 15.91% 32.29%     0.43GB 29.21%  github.com/herlanai/omniflux.traceRequest
+    0.23GB 15.28% 47.57%     0.23GB 15.28%  net/http.Header.Clone
+    0.18GB 12.37% 59.94%     0.18GB 12.37%  net/http.(*Request).WithContext (inline)
+    0.17GB 11.54% 71.48%     0.51GB 34.54%  net/http.readRequestLimit
+    0.16GB 11.17% 82.65%     0.73GB 49.23%  net/http.(*conn).readRequest
+    0.08GB  5.44% 88.09%     0.08GB  5.44%  net/url.parse
+    0.05GB  3.31% 91.40%     0.05GB  3.31%  net.(*conn).Read
+    0.04GB  2.72% 94.12%     0.04GB  2.78%  context.withCancel (inline)
+    0.02GB  1.09% 95.21%     0.02GB  1.09%  net/textproto.(*Reader).ReadLine (inline)
+    0.01GB  0.89% 96.11%     0.01GB  0.93%  github.com/herlanai/omniflux.newTraceID
+final server CPU
+File: final
+Type: cpu
+Time: 2026-12-13 14:54:42 CST
+Duration: 6.21s, Total samples = 22.20s (357.38%)
+Showing nodes accounting for 21.63s, 97.43% of 22.20s total
+Dropped 223 nodes (cum <= 0.11s)
+Showing top 10 nodes out of 59
+      flat  flat%   sum%        cum   cum%
+    16.03s 72.21% 72.21%     16.03s 72.21%  syscall.rawsyscalln
+     1.82s  8.20% 80.41%      1.82s  8.20%  runtime.usleep
+     1.59s  7.16% 87.57%      1.59s  7.16%  runtime.pthread_cond_wait
+     1.28s  5.77% 93.33%      1.28s  5.77%  runtime.kevent
+     0.88s  3.96% 97.30%      0.88s  3.96%  runtime.pthread_cond_signal
+     0.01s 0.045% 97.34%      1.44s  6.49%  runtime.lock2
+     0.01s 0.045% 97.39%      0.67s  3.02%  runtime.runqgrab
+     0.01s 0.045% 97.43%      0.49s  2.21%  runtime.systemstack
+         0     0% 97.43%      6.77s 30.50%  bufio.(*Reader).Peek
+         0     0% 97.43%      6.77s 30.50%  bufio.(*Reader).fill
+final server allocations
+File: final
+Type: alloc_space
+Time: 2026-12-13 14:54:48 CST
+Showing nodes accounting for 1.30GB, 96.32% of 1.35GB total
+Dropped 58 nodes (cum <= 0.01GB)
+Showing top 11 nodes out of 22
+      flat  flat%   sum%        cum   cum%
+    0.27GB 20.28% 20.28%     0.27GB 20.28%  net/textproto.readMIMEHeader
+    0.24GB 18.14% 38.42%     0.24GB 18.14%  net/http.Header.Clone
+    0.22GB 16.55% 54.97%     0.24GB 17.96%  github.com/herlanai/omniflux.attachTrace
+    0.18GB 13.43% 68.40%     0.56GB 41.60%  net/http.readRequestLimit
+    0.16GB 11.95% 80.35%     0.77GB 57.14%  net/http.(*conn).readRequest
+    0.09GB  6.84% 87.19%     0.09GB  6.84%  net/url.parse
+    0.04GB  3.29% 90.49%     0.04GB  3.29%  net.(*conn).Read
+    0.04GB  2.68% 93.17%     0.04GB  2.68%  context.withCancel (inline)
+    0.02GB  1.41% 94.58%     0.02GB  1.41%  github.com/herlanai/omniflux.newTraceID
+    0.01GB  0.91% 95.48%     0.01GB  0.91%  net/textproto.(*Reader).ReadLine (inline)
+    0.01GB  0.83% 96.32%     0.01GB  0.83%  net/http.(*connReader).startBackgroundRead
+Parallel JSON handler CPU
+File: final
+Type: cpu
+Time: 2026-12-13 14:55:44 CST
+Duration: 2.62s, Total samples = 18.96s (724.98%)
+Showing nodes accounting for 16.17s, 85.28% of 18.96s total
+Dropped 148 nodes (cum <= 0.09s)
+Showing top 18 nodes out of 108
+      flat  flat%   sum%        cum   cum%
+     7.44s 39.24% 39.24%      7.44s 39.24%  syscall.rawsyscalln
+     2.32s 12.24% 51.48%      2.32s 12.24%  runtime.usleep
+     2.20s 11.60% 63.08%      2.20s 11.60%  runtime.madvise
+     1.04s  5.49% 68.57%      1.04s  5.49%  runtime.pthread_cond_wait
+     0.52s  2.74% 71.31%      0.52s  2.74%  runtime.pthread_kill
+     0.52s  2.74% 74.05%      0.52s  2.74%  runtime.typePointers.next
+     0.37s  1.95% 76.00%      0.47s  2.48%  runtime.tryDeferToSpanScan
+     0.30s  1.58% 77.58%      0.30s  1.58%  runtime.pthread_cond_signal
+     0.26s  1.37% 78.96%      0.81s  4.27%  runtime.wbBufFlush1
+     0.24s  1.27% 80.22%      0.39s  2.06%  runtime.mallocgcSmallScanSlowPath
+     0.14s  0.74% 80.96%      0.47s  2.48%  runtime.(*wbBuf).get2 (inline)
+     0.13s  0.69% 81.65%      0.13s  0.69%  encoding/hex.Encode (inline)
+     0.13s  0.69% 82.33%      1.50s  7.91%  runtime.bulkBarrierPreWrite
+     0.13s  0.69% 83.02%      0.42s  2.22%  runtime.mallocgcSmallScanNoHeaderSC2
+     0.12s  0.63% 83.65%     11.40s 60.13%  github.com/herlanai/omniflux.(*target).serve
+     0.11s  0.58% 84.23%      0.19s  1.00%  internal/runtime/maps.(*Map).putSlotSmallFastStr
+     0.10s  0.53% 84.76%      0.13s  0.69%  runtime.findObject
+     0.10s  0.53% 85.28%      0.15s  0.79%  sync.(*Pool).pin
+Final server cumulative CPU
+File: final
+Type: cpu
+Time: 2026-12-13 14:54:42 CST
+Duration: 6.21s, Total samples = 22.20s (357.38%)
+Showing nodes accounting for 19.45s, 87.61% of 22.20s total
+Dropped 223 nodes (cum <= 0.11s)
+Showing top 33 nodes out of 59
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%     16.04s 72.25%  syscall.syscalln
+    16.03s 72.21% 72.21%     16.03s 72.21%  syscall.rawsyscalln
+         0     0% 72.21%     16.03s 72.21%  syscall.syscall
+         0     0% 72.21%        16s 72.07%  internal/poll.ignoringEINTRIO (inline)
+         0     0% 72.21%     15.99s 72.03%  net/http.(*conn).serve
+         0     0% 72.21%      8.97s 40.41%  net/http.(*response).finishRequest
+         0     0% 72.21%      8.95s 40.32%  bufio.(*Writer).Flush
+         0     0% 72.21%      8.89s 40.05%  internal/poll.(*FD).Write
+         0     0% 72.21%      8.89s 40.05%  net.(*conn).Write
+         0     0% 72.21%      8.89s 40.05%  net.(*netFD).Write
+         0     0% 72.21%      8.89s 40.05%  net/http.checkConnErrorWriter.Write
+         0     0% 72.21%      8.89s 40.05%  syscall.Write (inline)
+         0     0% 72.21%      8.89s 40.05%  syscall.write
+         0     0% 72.21%      7.13s 32.12%  net.(*conn).Read
+         0     0% 72.21%      7.12s 32.07%  internal/poll.(*FD).Read
+         0     0% 72.21%      7.11s 32.03%  syscall.Read (inline)
+         0     0% 72.21%      7.11s 32.03%  syscall.read
+         0     0% 72.21%      7.10s 31.98%  net.(*netFD).Read
+         0     0% 72.21%      6.77s 30.50%  bufio.(*Reader).Peek
+         0     0% 72.21%      6.77s 30.50%  bufio.(*Reader).fill
+         0     0% 72.21%      6.77s 30.50%  net/http.(*connReader).Read
+         0     0% 72.21%      5.33s 24.01%  runtime.mcall
+         0     0% 72.21%      5.27s 23.74%  runtime.schedule
+         0     0% 72.21%      5.25s 23.65%  runtime.park_m
+         0     0% 72.21%      5.23s 23.56%  runtime.findRunnable
+     1.82s  8.20% 80.41%      1.82s  8.20%  runtime.usleep
+         0     0% 80.41%      1.60s  7.21%  runtime.semasleep
+     1.59s  7.16% 87.57%      1.59s  7.16%  runtime.pthread_cond_wait
+     0.01s 0.045% 87.61%      1.44s  6.49%  runtime.lock2
+         0     0% 87.61%      1.44s  6.49%  runtime.lockWithRank (inline)
+         0     0% 87.61%      1.44s  6.49%  runtime.stopm
+         0     0% 87.61%      1.42s  6.40%  runtime.lock (inline)
+         0     0% 87.61%      1.34s  6.04%  runtime.mPark (inline)
+Parallel JSON handler cumulative CPU
+File: final
+Type: cpu
+Time: 2026-12-13 14:55:44 CST
+Duration: 2.62s, Total samples = 18.96s (724.98%)
+Showing nodes accounting for 0.22s, 1.16% of 18.96s total
+Dropped 148 nodes (cum <= 0.09s)
+Showing top 13 nodes out of 108
+      flat  flat%   sum%        cum   cum%
+     0.03s  0.16%  0.16%     11.90s 62.76%  github.com/herlanai/omniflux/benchmarks.BenchmarkConcurrentJSON.func1.1
+         0     0%  0.16%     11.90s 62.76%  testing.(*B).RunParallel.func1
+     0.01s 0.053%  0.21%     11.52s 60.76%  github.com/herlanai/omniflux.(*Service).ServeHTTP
+     0.12s  0.63%  0.84%     11.40s 60.13%  github.com/herlanai/omniflux.(*target).serve
+     0.05s  0.26%  1.11%      8.63s 45.52%  github.com/herlanai/omniflux.attachTrace
+     0.01s 0.053%  1.16%      7.88s 41.56%  github.com/herlanai/omniflux.newTraceID
+         0     0%  1.16%      7.50s 39.56%  crypto/internal/fips140/drbg.Read
+         0     0%  1.16%      7.50s 39.56%  crypto/internal/sysrand.Read
+         0     0%  1.16%      7.50s 39.56%  crypto/internal/sysrand.read (inline)
+         0     0%  1.16%      7.50s 39.56%  crypto/rand.Read
+         0     0%  1.16%      7.50s 39.56%  internal/syscall/unix.ARC4Random
+         0     0%  1.16%      7.50s 39.56%  syscall.syscall
+         0     0%  1.16%      7.50s 39.56%  syscall.syscalln

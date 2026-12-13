@@ -82,6 +82,8 @@ func greet(ctx flux.Context, in input) (output, error) {
 
 `Transport()` 区分 `flux.Web`、`flux.MCP` 和 `flux.Local`。HTTP 路由可以读取 `Pattern()`、`Path()`、`Query()` 和 `Request`。MCP 工具可以读取 SDK 提供的请求头。没有 HTTP 请求时 `Request` 为 nil。请求 ID 来自传入的 X-Request-ID，未提供时返回空字符串，不用于鉴权。
 
+`ctx.Request` 和请求体仅在处理器执行期间有效。原生路由可能在处理器返回后复用请求对象。后台任务请提前提取 `ctx.TraceID()` 等所需字段。若需独立保存请求头或 URL，可在返回前调用 `ctx.Request.Clone(ctx.Context)`，克隆后的请求仍共享原请求体。
+
 ## 默认链路追踪 ID
 
 无需注册追踪中间件。OmniFlux 在进入业务代码前确定 `trace_id`，并在 HTTP 响应头 `X-Trace-ID` 中返回。拿到这个 ID 就能关联业务日志、异常日志和访问日志。
@@ -205,6 +207,14 @@ handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Re
 每条访问日志包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
 
 ## 性能与限制
+
+[FastFlux](fastflux/README.md) 是面向同步原生端点的可选 HTTP/1.1 传输模块，要求 Go 1.26 及以上。在本仓库执行 `cd fastflux && go run ./example` 即可运行。使用 MCP、流式响应、标准 HTTP 中间件或依赖断线取消时请保留默认服务端。
+
+普通长连接 384 并发下，默认服务端、FastFlux 和 Gin 的六轮中位数分别为 106,993、108,579 和 107,288 QPS，样本区间重叠。客户端主动使用 HTTP/1.1 流水线时，6 条连接各连续发送 64 个独立 GET，FastFlux 为 1,314,470 QPS，Gin 为 253,151 QPS，约 5.19 倍。以上均为本机回环测试，没有达到 100 倍目标。详见[传输层复核与原始数据](benchmarks/transport.md)。
+
+### 历史结果
+
+上一轮开启默认追踪后，135,098 字节聊天 POST 吞吐从 7,266 提升到 12,531 QPS，Gin 为 7,179 QPS。小 JSON GET 在三档并发下相对 Gin 的差距为 −4.1% 到 +0.6%。本机回环测试未达到 Gin 的 10 倍。详见[上一轮剖析与原始记录](benchmarks/trace-performance.md)。
 
 以下历史数据采集于默认生成追踪 ID 之前。测试在 Apple M2 Max 上使用 Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。客户端与服务端分进程，使用本机 HTTP/1.1 长连接，预热后请求小 JSON。以下是三轮中位数。
 

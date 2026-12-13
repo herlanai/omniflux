@@ -12,7 +12,37 @@ import (
 	"github.com/herlanai/omnison"
 )
 
-const maxScratch = 64 << 10
+const (
+	maxScratch      = 64 << 10
+	maxLargeScratch = 256 << 10
+)
+
+// Long conversations can reuse the same storage for decoding and encoding.
+// Bound idle large buffers to 8 MiB in total. Never allocate based solely
+// on a large Content-Length or wait for a free buffer.
+var largeScratch = make(chan []byte, 32)
+
+func takeLargeScratch(size int64) []byte {
+	if size > maxScratch-bytes.MinRead && size <= maxLargeScratch {
+		select {
+		case b := <-largeScratch:
+			return b
+		default:
+		}
+	}
+	return nil
+}
+
+func putLargeScratch(b []byte) {
+	if cap(b) > maxLargeScratch {
+		return
+	}
+	clear(b)
+	select {
+	case largeScratch <- b[:0]:
+	default:
+	}
+}
 
 // Inline storage keeps small responses on separate backing arrays large
 // enough that parallel encoders do not repeatedly update the same cache line.
@@ -38,12 +68,18 @@ func decodeJSON(r *http.Request, dst any, rejectNull bool) error {
 		return io.EOF
 	}
 	buf := requestBuffers.Get().(*bytes.Buffer)
+	if large := takeLargeScratch(r.ContentLength); large != nil {
+		*buf = *bytes.NewBuffer(large)
+	}
 	defer func() {
 		if buf.Cap() <= maxScratch {
 			clear(buf.Bytes())
 			buf.Reset()
-			requestBuffers.Put(buf)
+		} else {
+			putLargeScratch(buf.Bytes())
+			*buf = bytes.Buffer{}
 		}
+		requestBuffers.Put(buf)
 	}()
 	if r.ContentLength > 0 && r.ContentLength <= maxScratch-bytes.MinRead {
 		buf.Grow(int(r.ContentLength) + bytes.MinRead)
@@ -64,9 +100,13 @@ func decodeJSON(r *http.Request, dst any, rejectNull bool) error {
 
 // A typed operation owns its response through Write. Public Reply bodies
 // remain caller-owned and never borrow this buffer.
-func writeResult(w http.ResponseWriter, v any) {
+func writeResult(w http.ResponseWriter, v any, sizeHint int64) {
 	slot := responseBuffers.Get().(*responseBuffer)
-	body, err := omnison.Append(slot.data, v)
+	dst := slot.data
+	if large := takeLargeScratch(sizeHint); large != nil {
+		dst = large
+	}
+	body, err := omnison.Append(dst, v)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
@@ -82,8 +122,11 @@ func writeResult(w http.ResponseWriter, v any) {
 			clear(slot.inline[:])
 			slot.data = body[:0]
 		}
-		responseBuffers.Put(slot)
+	} else {
+		clear(slot.data[:cap(slot.data)])
+		putLargeScratch(body)
 	}
+	responseBuffers.Put(slot)
 }
 
 // ServeJSON binds a JSON endpoint with status 200. A bare path uses GET.
@@ -101,7 +144,7 @@ func ServeJSON[T any](pattern string, endpoint func(Context) T) Binding {
 	reply := func(c Context) Reply { return JSON(http.StatusOK, endpoint(c)) }
 	return bind(method, path, reply, func(_ string, fields []field) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeResult(w, endpoint(webContext(r, &fields)))
+			writeResult(w, endpoint(webContext(r, &fields)), r.ContentLength)
 		})
 	})
 }
@@ -126,7 +169,7 @@ func AcceptJSON[In, Out any](path string, op Operation[In, Out]) Binding {
 				failure.write(w)
 				return
 			}
-			writeResult(w, out)
+			writeResult(w, out, r.ContentLength)
 		})
 	})
 }

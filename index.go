@@ -8,6 +8,7 @@ import (
 type target struct {
 	pattern string
 	handler http.Handler
+	native  bool
 }
 
 // Match without materializing captures. Only the selected endpoint pays

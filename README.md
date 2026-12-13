@@ -85,6 +85,8 @@ func greet(ctx flux.Context, in input) (output, error) {
 
 `ctx.Transport()` returns `flux.Web`, `flux.MCP`, or `flux.Local`. HTTP handlers can access `Pattern()`, `Path()`, `Query()`, and `Request`. MCP tools can read headers forwarded by the SDK. When no HTTP request is available, `Request` is nil. `RequestID()` reads the incoming `X-Request-ID` and returns an empty string if it is absent. Never use it for authentication.
 
+Use `ctx.Request` and its body only while the handler runs. Native routes may reuse the request after the handler returns. For background work, copy the fields you need, such as `ctx.TraceID()`. If you need independent headers or a URL, use `ctx.Request.Clone(ctx.Context)` before returning. The clone still shares the body.
+
 ## Trace IDs
 
 OmniFlux assigns a `trace_id` before your code runs and returns it in the `X-Trace-ID` response header. Use it to correlate application logs, errors, and access logs. No tracing middleware is required.
@@ -220,6 +222,14 @@ Both `fluxlog.Access` and `flux.AccessLog` include `trace_id`. Calling `ctx.Logg
 Access logs include the duration, status code, response body size in bytes, and matched route template. They omit query strings, request bodies, and path parameter values by default. See [buffered logging and custom observers (Chinese)](docs/architecture.md#访问日志).
 
 ## Performance and limitations
+
+[FastFlux](fastflux/README.md) is an optional HTTP/1.1 transport for synchronous native endpoints. It requires Go 1.26 or later. Run `cd fastflux && go run ./example` in this checkout. Keep the default server for MCP, streaming, standard HTTP layers or disconnect cancellation.
+
+With 384 ordinary keep-alive clients, six-run median throughput was 106,993 requests/s for the default server, 108,579 for FastFlux and 107,288 for Gin. The ranges overlapped. With six connections each pipelining 64 independent GETs, FastFlux reached 1,314,470 requests/s versus 253,151 for Gin (5.19×). Both tests ran on loopback. No workload reached 100×. See the [transport report and raw measurements (Chinese)](benchmarks/transport.md).
+
+### Earlier results
+
+In the previous round with automatic trace IDs enabled, OmniFlux served 12,531 requests/s for a 135,098-byte chat POST, up from 7,266 before the change. Gin served 7,179 requests/s. For small JSON GETs, OmniFlux ranged from 4.1% below to 0.6% above Gin across the three concurrency levels. These loopback tests did not reach 10× Gin throughput. See the [previous report and raw data (Chinese)](benchmarks/trace-performance.md).
 
 These historical measurements predate automatic trace IDs. The tests ran on an Apple M2 Max with Go 1.27.5, Omnic v0.1.3, and Gin v1.12.0. Separate client and server processes used persistent HTTP/1.1 connections over loopback. After warm-up, the client requested a small JSON response. Each value is the median of three runs.
 

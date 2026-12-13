@@ -110,7 +110,9 @@ func bind(method, path string, endpoint Endpoint, build func(string, []field) ht
 		if s.methods[method] == nil {
 			s.methods[method] = &index{}
 		}
-		s.methods[method].add(full, &target{pattern: method + " " + full, handler: h}, fields)
+		native := endpoint != nil && !slices.ContainsFunc(layers, func(l step) bool { return l.http != nil })
+		s.hasHTTP = s.hasHTTP || !native
+		s.methods[method].add(full, &target{pattern: method + " " + full, handler: h, native: native}, fields)
 	}}
 }
 
@@ -171,6 +173,7 @@ type Service struct {
 	get, post *index
 	methods   map[string]*index
 	fallback  http.Handler
+	hasHTTP   bool
 }
 
 // Compile checks patterns and builds a service. Conflicts and malformed
@@ -190,6 +193,12 @@ func (s *Service) WithFallback(h http.Handler) *Service {
 	return &clone
 }
 
+// NativeOnly reports whether every route uses synchronous native endpoints
+// and middleware. Buffered transports cannot run arbitrary HTTP handlers.
+func (s *Service) NativeOnly() bool {
+	return !s.hasHTTP && s.fallback == nil
+}
+
 // ServeHTTP matches the decoded URL.Path without redirects or path cleaning.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var routes *index
@@ -204,7 +213,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if routes != nil {
 		if hit := routes.find(r.URL.Path); hit != nil {
 			r.Pattern = hit.pattern
-			hit.handler.ServeHTTP(w, traceRequest(w, r))
+			hit.serve(w, r)
 			return
 		}
 	}

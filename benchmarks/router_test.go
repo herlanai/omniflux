@@ -25,6 +25,13 @@ func routers() []subject {
 	return makeRouters(true)
 }
 
+// Keep bare Gin as the primary comparison. GinTrace adds the same trace
+// policy using the public HTTP adapter to isolate the cost of tracing.
+func tracedRouters() []subject {
+	pair := routers()
+	return append(pair, subject{"GinTrace", flux.Around(pair[1].h)})
+}
+
 func makeRouters(direct bool) []subject {
 	var routes []flux.Binding
 	g := gin.New()
@@ -87,7 +94,7 @@ func BenchmarkRouter(b *testing.B) {
 		{"Multi", "/teams/red/members/42", 204},
 		{"JSON", "/json/42", 200},
 	} {
-		for _, router := range routers() {
+		for _, router := range tracedRouters() {
 			b.Run(tc.name+"/"+router.name, func(b *testing.B) {
 				req := httptest.NewRequest("GET", tc.path, nil)
 				w := &sink{header: make(http.Header)}

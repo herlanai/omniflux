@@ -1,0 +1,134 @@
+Client mode: clients (profiling run only)
+=== RUN   TestIsolated
+round,clients,framework,requests,failed,req_per_sec,p50_ms,p99_ms
+1,96,OmniFlux,187405,0,93682,0.804,4.472
+1,384,OmniFlux,216666,0,108208,3.132,13.867
+1,768,OmniFlux,210057,0,104735,6.571,24.002
+--- PASS: TestIsolated (6.24s)
+PASS
+File: check.test
+Type: alloc_space
+Time: 2026-12-13 15:04:14 CST
+Showing nodes accounting for 1277.37MB, 41.07% of 3109.89MB total
+Dropped 83 nodes (cum <= 15.55MB)
+Showing top 5 nodes out of 57
+      flat  flat%   sum%        cum   cum%
+  333.58MB 10.73% 10.73%   342.58MB 11.02%  net/textproto.readMIMEHeader
+  303.15MB  9.75% 20.47%   303.15MB  9.75%  io.ReadAll
+  224.06MB  7.20% 27.68%   294.57MB  9.47%  net/http.NewRequestWithContext
+  211.02MB  6.79% 34.46%   445.59MB 14.33%  net/http.(*persistConn).roundTrip
+  205.57MB  6.61% 41.07%   205.57MB  6.61%  net/textproto.MIMEHeader.Set (inline)
+File: check.test
+Type: cpu
+Time: 2026-12-13 15:04:07 CST
+Duration: 6.22s, Total samples = 21390ms (343.93%)
+Showing nodes accounting for 20540ms, 96.03% of 21390ms total
+Dropped 210 nodes (cum <= 106.95ms)
+Showing top 5 nodes out of 64
+      flat  flat%   sum%        cum   cum%
+   15570ms 72.79% 72.79%    15570ms 72.79%  syscall.rawsyscalln
+    1630ms  7.62% 80.41%     1630ms  7.62%  runtime.usleep
+    1420ms  6.64% 87.05%     1420ms  6.64%  runtime.pthread_cond_wait
+    1150ms  5.38% 92.43%     1150ms  5.38%  runtime.kevent
+     770ms  3.60% 96.03%      770ms  3.60%  runtime.pthread_cond_signal
+Client mode: wire (profiling run only)
+=== RUN   TestIsolated
+round,clients,framework,requests,failed,req_per_sec,p50_ms,p99_ms
+1,96,OmniFlux,214916,0,107422,0.844,2.522
+1,384,OmniFlux,218789,0,109249,3.466,6.275
+1,768,OmniFlux,212593,0,106086,7.173,9.979
+--- PASS: TestIsolated (6.23s)
+PASS
+File: check.test
+Type: alloc_space
+Time: 2026-12-13 15:04:20 CST
+Showing nodes accounting for 64.11MB, 89.12% of 71.93MB total
+Showing top 5 nodes out of 79
+      flat  flat%   sum%        cum   cum%
+   29.70MB 41.29% 41.29%    29.70MB 41.29%  github.com/herlanai/omniflux/benchmarks.measure
+   21.66MB 30.11% 71.40%    31.68MB 44.04%  github.com/herlanai/omniflux/benchmarks.measure.func2
+    5.52MB  7.67% 79.07%     5.52MB  7.67%  bufio.NewReaderSize (inline)
+    5.51MB  7.66% 86.73%     5.51MB  7.66%  runtime.mallocgc
+    1.72MB  2.39% 89.12%     1.72MB  2.39%  runtime/pprof.StartCPUProfile
+File: check.test
+Type: cpu
+Time: 2026-12-13 15:04:14 CST
+Duration: 6.21s, Total samples = 24080ms (387.90%)
+Showing nodes accounting for 23110ms, 95.97% of 24080ms total
+Dropped 251 nodes (cum <= 120.40ms)
+Showing top 5 nodes out of 61
+      flat  flat%   sum%        cum   cum%
+   17490ms 72.63% 72.63%    17490ms 72.63%  syscall.rawsyscalln
+    2040ms  8.47% 81.10%     2040ms  8.47%  runtime.usleep
+    1520ms  6.31% 87.42%     1520ms  6.31%  runtime.pthread_cond_wait
+    1140ms  4.73% 92.15%     1140ms  4.73%  runtime.kevent
+     920ms  3.82% 95.97%      920ms  3.82%  runtime.pthread_cond_signal
+Updated parallel handler (no network)
+File: current.test
+Type: cpu
+Time: 2026-12-13 15:17:31 CST
+Duration: 3.43s, Total samples = 25.40s (739.79%)
+Showing nodes accounting for 20.03s, 78.86% of 25.40s total
+Dropped 194 nodes (cum <= 0.13s)
+Showing top 60 nodes out of 120
+      flat  flat%   sum%        cum   cum%
+     0.01s 0.039% 0.039%     11.72s 46.14%  runtime.systemstack
+     0.03s  0.12%  0.16%      8.49s 33.43%  github.com/herlanai/omniflux/benchmarks.BenchmarkConcurrentJSON.func1.1
+         0     0%  0.16%      8.49s 33.43%  testing.(*B).RunParallel.func1
+     0.06s  0.24%  0.39%      7.76s 30.55%  runtime.lock2
+         0     0%  0.39%      7.76s 30.55%  runtime.lockWithRank (inline)
+         0     0%  0.39%      7.72s 30.39%  runtime.lock (partial-inline)
+     0.04s  0.16%  0.55%      7.57s 29.80%  github.com/herlanai/omniflux.(*Service).ServeHTTP
+     0.21s  0.83%  1.38%      7.32s 28.82%  github.com/herlanai/omniflux.(*target).serve
+     6.45s 25.39% 26.77%      6.45s 25.39%  runtime.usleep
+         0     0% 26.77%      6.21s 24.45%  runtime.(*mheap).alloc.func1
+     0.01s 0.039% 26.81%      6.21s 24.45%  runtime.(*mheap).allocSpan
+        6s 23.62% 50.43%         6s 23.62%  runtime.madvise
+         0     0% 50.43%      5.96s 23.46%  runtime.osyield (inline)
+         0     0% 50.43%      5.94s 23.39%  runtime.sysUsed (inline)
+         0     0% 50.43%      5.94s 23.39%  runtime.sysUsedOS (inline)
+     0.01s 0.039% 50.47%      4.59s 18.07%  runtime.goschedImpl
+         0     0% 50.47%      4.45s 17.52%  runtime.newstack
+         0     0% 50.47%      4.42s 17.40%  runtime.gopreempt_m (inline)
+         0     0% 50.47%      4.39s 17.28%  runtime.morestack
+         0     0% 50.47%      3.79s 14.92%  runtime.schedule
+         0     0% 50.47%      3.71s 14.61%  runtime.findRunnable
+     0.30s  1.18% 51.65%      2.90s 11.42%  runtime.bulkBarrierPreWrite
+         0     0% 51.65%      2.51s  9.88%  runtime.gcstopm
+     0.01s 0.039% 51.69%      2.48s  9.76%  runtime.mcall
+     0.05s   0.2% 51.89%      2.39s  9.41%  net/http.HandlerFunc.ServeHTTP
+         0     0% 51.89%      2.34s  9.21%  runtime.(*mheap).freeSpan.func1
+     0.14s  0.55% 52.44%      2.32s  9.13%  github.com/herlanai/omniflux.ServeJSON[go.shape.struct { ID string "json:\"id\"" }].func2.1
+         0     0% 52.44%      2.29s  9.02%  runtime.park_m
+         0     0% 52.44%      1.96s  7.72%  runtime.semasleep
+     0.09s  0.35% 52.80%      1.88s  7.40%  github.com/herlanai/omniflux.attachTrace
+     1.88s  7.40% 60.20%      1.88s  7.40%  runtime.pthread_cond_wait
+     0.02s 0.079% 60.28%      1.75s  6.89%  runtime.wbBufFlush
+     0.41s  1.61% 61.89%      1.74s  6.85%  runtime.wbBufFlush1
+         0     0% 61.89%      1.73s  6.81%  runtime.wbBufFlush.func1
+     0.07s  0.28% 62.17%      1.47s  5.79%  github.com/herlanai/omniflux.writeResult
+     0.01s 0.039% 62.20%      1.30s  5.12%  runtime.wbMove
+     0.09s  0.35% 62.56%      1.25s  4.92%  github.com/herlanai/omniflux.(*target).serve.func1
+     0.89s  3.50% 66.06%      1.18s  4.65%  runtime.tryDeferToSpanScan
+     0.01s 0.039% 66.10%      0.94s  3.70%  runtime.wbZero
+     0.18s  0.71% 66.81%      0.89s  3.50%  runtime.(*wbBuf).get1 (inline)
+     0.21s  0.83% 67.64%      0.89s  3.50%  runtime.(*wbBuf).get2 (inline)
+     0.01s 0.039% 67.68%      0.85s  3.35%  runtime.mapclear
+         0     0% 67.68%      0.85s  3.35%  runtime.preemptM
+     0.85s  3.35% 71.02%      0.85s  3.35%  runtime.pthread_kill
+         0     0% 71.02%      0.85s  3.35%  runtime.signalM (inline)
+     0.03s  0.12% 71.14%      0.84s  3.31%  internal/runtime/maps.(*Map).Clear
+         0     0% 71.14%      0.83s  3.27%  runtime.preemptone
+     0.07s  0.28% 71.42%      0.81s  3.19%  github.com/herlanai/omniflux.newTraceID
+     0.04s  0.16% 71.57%      0.77s  3.03%  runtime.mallocgc
+     0.75s  2.95% 74.53%      0.76s  2.99%  runtime.typePointers.next
+     0.01s 0.039% 74.57%      0.75s  2.95%  internal/runtime/maps.(*Map).clearSmall
+         0     0% 74.57%      0.74s  2.91%  internal/runtime/maps.typedmemclr
+     0.03s  0.12% 74.69%      0.74s  2.91%  runtime.typedmemclr
+     0.09s  0.35% 75.04%      0.73s  2.87%  runtime.mallocgcSmallScanNoHeaderSC2
+     0.30s  1.18% 76.22%      0.70s  2.76%  runtime.mallocgcSmallScanSlowPath
+         0     0% 76.22%      0.69s  2.72%  runtime.semawakeup
+     0.67s  2.64% 78.86%      0.67s  2.64%  runtime.pthread_cond_signal
+         0     0% 78.86%      0.61s  2.40%  runtime.gcBgMarkWorker.func2
+         0     0% 78.86%      0.61s  2.40%  runtime.gcDrain
+         0     0% 78.86%      0.61s  2.40%  runtime.gcDrainMarkWorkerDedicated (inline)

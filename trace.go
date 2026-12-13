@@ -3,8 +3,10 @@ package omniflux
 import (
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"log/slog"
+	randv2 "math/rand/v2"
 	"net/http"
 	"sync"
 )
@@ -55,27 +57,31 @@ func (c Context) Logger() *slog.Logger {
 	return log
 }
 
-// Amortize system entropy reads across requests. A batch has a single
-// owner until Put, and the returned string never aliases the batch.
-type traceBatch struct {
-	data [1024]byte
-	left int
+// Generate correlation IDs from independent ChaCha8 streams. A stream has
+// a single owner until Put and gets a fresh crypto/rand seed at least every
+// 4096 IDs. Never reuse a trace ID as a credential.
+type traceStream struct {
+	source randv2.ChaCha8
+	left   int
 }
 
-var traceBatches = sync.Pool{New: func() any { return new(traceBatch) }}
+var traceStreams = sync.Pool{New: func() any { return new(traceStream) }}
 
 func newTraceID() string {
-	b := traceBatches.Get().(*traceBatch)
+	stream := traceStreams.Get().(*traceStream)
 	var raw [16]byte
 	for raw == [16]byte{} {
-		if b.left == 0 {
-			rand.Read(b.data[:])
-			b.left = len(b.data)
+		if stream.left == 0 {
+			var seed [32]byte
+			rand.Read(seed[:])
+			stream.source.Seed(seed)
+			stream.left = 4096
 		}
-		b.left -= len(raw)
-		raw = [16]byte(b.data[b.left:])
+		stream.left--
+		binary.LittleEndian.PutUint64(raw[:8], stream.source.Uint64())
+		binary.LittleEndian.PutUint64(raw[8:], stream.source.Uint64())
 	}
-	traceBatches.Put(b)
+	traceStreams.Put(stream)
 	var encoded [32]byte
 	hex.Encode(encoded[:], raw[:])
 	return string(encoded[:])
@@ -127,20 +133,64 @@ func withTrace(ctx context.Context, headers http.Header) context.Context {
 	return &traceContext{Context: ctx, id: id}
 }
 
+// Keep the response header slot separate from the immutable ID. A layer
+// changing the header must never be able to rewrite the trace context.
+type httpTrace struct {
+	traceContext
+	header [1]string
+}
+
 // The outermost entry owns the ID, even if a later layer edits headers.
-// WithContext leaves the caller's request reusable across exchanges.
-func traceRequest(w http.ResponseWriter, r *http.Request) *http.Request {
-	id := TraceID(r.Context())
-	if id == "" {
-		id = incomingTrace(r.Header)
-		if id == "" {
-			id = newTraceID()
-		}
-		r = r.WithContext(&traceContext{Context: r.Context(), id: id})
-	}
+// Return nil when the request already carries the right context.
+func attachTrace(w http.ResponseWriter, r *http.Request) *traceContext {
 	h := w.Header()
-	if prev := h[TraceHeader]; len(prev) != 1 || prev[0] != id {
-		h[TraceHeader] = []string{id}
+	if id := TraceID(r.Context()); id != "" {
+		if prev := h[TraceHeader]; len(prev) != 1 || prev[0] != id {
+			h[TraceHeader] = []string{id}
+		}
+		return nil
+	}
+	id := incomingTrace(r.Header)
+	if id == "" {
+		id = newTraceID()
+	}
+	t := &httpTrace{traceContext: traceContext{Context: r.Context(), id: id}, header: [1]string{id}}
+	h[TraceHeader] = t.header[:]
+	return &t.traceContext
+}
+
+func traceRequest(w http.ResponseWriter, r *http.Request) *http.Request {
+	if t := attachTrace(w, r); t != nil {
+		return r.WithContext(t)
 	}
 	return r
+}
+
+// Only synchronous native handlers borrow the shallow request copy. HTTP
+// layers can outlive ServeHTTP (e.g. TimeoutHandler), so they get an owned
+// copy. The context and ID have independent lifetimes on both paths.
+var nativeRequests = sync.Pool{New: func() any { return new(http.Request) }}
+
+func (hit *target) serve(w http.ResponseWriter, r *http.Request) {
+	t := attachTrace(w, r)
+	if t == nil {
+		hit.handler.ServeHTTP(w, r)
+		return
+	}
+	if !hit.native {
+		hit.handler.ServeHTTP(w, r.WithContext(t))
+		return
+	}
+	view := nativeRequests.Get().(*http.Request)
+	*view = *r.WithContext(t)
+	defer func() {
+		// ParseMultipartForm sets the form only on the shallow copy, so
+		// the original server request cannot clean up its temporary files.
+		if view.MultipartForm != nil && view.MultipartForm != r.MultipartForm {
+			_ = view.MultipartForm.RemoveAll()
+		}
+		*view = http.Request{}
+		nativeRequests.Put(view)
+	}()
+	hit.handler.ServeHTTP(w, view)
 }

@@ -57,8 +57,11 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener, handler http.Handle
 		ln.Close()
 		return errors.New("omniflux: nil handler")
 	}
-	// Cover callers that mount a plain HTTP handler outside the router.
-	s.HTTP.Handler = Around(handler)
+	// A compiled service already traces every route, including misses.
+	if _, ok := handler.(*Service); !ok {
+		handler = Around(handler)
+	}
+	s.HTTP.Handler = handler
 	done := make(chan error, 1)
 	go func() { done <- s.HTTP.Serve(ln) }()
 	select {
