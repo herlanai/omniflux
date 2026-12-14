@@ -2,27 +2,17 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-OmniFlux is a Go framework for HTTP services and Model Context Protocol (MCP) tools. Define a typed operation once, then call it in your process, expose it over HTTP, or publish it as an MCP tool. All three entry points share the same validation and business logic.
+OmniFlux is a Go framework for HTTP services and Model Context Protocol (MCP) tools. Define a typed operation once, then call it locally, bind it to an HTTP route, or publish it as an MCP tool. All three entry points share validation and business logic.
 
-```go
-hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
+The default **Flux** server uses Go’s `net/http`. The optional [FastFlux](fastflux/README.md) module can serve the same routes with `fasthttp`. The core module has no `fasthttp` dependency.
 
-tools := mcpflux.New("hello", "0.1.0")
-mcpflux.Publish(tools, hello)
-
-app := flux.Compile(
-    flux.AcceptJSON("/v1/greet", hello).Through(flux.MaxBody(1 << 20)),
-    mcpflux.Streamable("/agent/mcp", tools, mcpflux.Options{}),
-)
-```
-
-The examples import `github.com/herlanai/omniflux` as `flux`. OmniFlux uses Go's standard library for HTTP and [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4) for JSON. The optional [mcpflux adapter](mcpflux/mcp.go) uses the [official MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1.
-
-[Example server](examples/hello/main.go) · [Agent client](examples/agent/main.go) · [Architecture and deployment (Chinese)](docs/architecture.md) · [Benchmarks (Chinese)](benchmarks/README.md)
+[Quick start](#quick-start) · [Choose a server](#choose-a-server) · [Example server](examples/hello/main.go) · [Agent client](examples/agent/main.go) · [Architecture and deployment (Chinese)](docs/architecture.md) · [Performance and limitations](#performance-and-limitations)
 
 ## Quick start
 
-The module requires Go 1.25 or later. Development, CI, and container builds use Go 1.27.5. From the repository root, start the example server. It listens on `127.0.0.1` by default.
+The core module requires Go 1.25 or later. FastFlux and the benchmarks require Go 1.26 or later. The repository toolchain, CI, and container builds use Go 1.27.5.
+
+From the repository root, start the [hello example](examples/hello/main.go). It uses `flux.NewServer` and listens on `127.0.0.1:8080` by default.
 
 ```bash
 go run ./examples/hello
@@ -41,11 +31,56 @@ Both calls return `{"message":"Hello, Ada!"}`. The example client discovers and 
 - **Streamable HTTP** — Point your MCP client at `http://127.0.0.1:8080/agent/mcp`.
 - **stdio** — Configure your client to launch `go run ./examples/hello -stdio` with the repository root as its working directory.
 
-The example exposes the greeting operation without authentication. Keep it on a trusted local network. By default, the MCP endpoint rejects requests that include an `Origin` header. See the [deployment guide (Chinese)](docs/architecture.md) for browser access, authentication, and tool authorization.
+The example publishes only `greet` over MCP. HTTP also exposes `GET /v1/users/{id}` and the `/livez` and `/readyz` probes. The example has no authentication. Keep it on a trusted local network. By default, the MCP endpoint rejects requests that include an `Origin` header. See the [deployment guide (Chinese)](docs/architecture.md) for browser access, authentication, and tool authorization.
+
+## Choose a server
+
+Existing applications can keep `srv := flux.NewServer(addr)`. The default server supports standard HTTP handlers and middleware, streaming uploads, and cancellation on client disconnect. It runs the HTTP and MCP example above.
+
+To use FastFlux, import `github.com/herlanai/omniflux/fastflux` and create `srv := fastflux.NewServer(addr)`. It defaults to `fastflux.Auto`. Set `srv.Mode` before startup to select another mode. Both servers provide `srv.Ready`, `srv.ListenAndServe(ctx, app)`, and `srv.Serve(ctx, ln, app)`. Both use `DrainDelay` and `ShutdownTimeout` for graceful shutdown.
+
+| FastFlux mode | How it works |
+| --- | --- |
+| `fastflux.Auto` (default) | Uses `fasthttp` only for a native-only `*flux.Service` on a plain TCP listener with default HTTP settings. Otherwise the entire listener uses `net/http`. |
+| `fastflux.Standard` | Always uses `net/http`. Choose this for HTTP/2, streaming uploads, or disconnect cancellation. HTTP/2 also requires the appropriate protocol or TLS configuration. |
+| `fastflux.FastHTTP` | Requires plain TCP and default HTTP settings except for the address. Native routes run synchronously. An adapter handles standard HTTP handlers and middleware, so JSON, SSE, and WebSockets can share a port. |
+
+**Auto selects the transport at startup.** Both `flux.MaxBody` and `flux.Capacity` are standard HTTP middleware. Adding either one, `flux.HTTP`, `flux.Files`, MCP routes, `WithFallback`, or `flux.Around` selects `net/http` in Auto mode. Changing only the constructor in the hello example therefore keeps it on `net/http`.
+
+When using `fasthttp`, the server buffers uploads before routing. Set `srv.MaxRequestBodySize` to change the default 1 MiB limit. A client disconnect may leave the handler running. The low-level `fastflux.New(app)` still requires a native-only service. See [FastFlux configuration and limits](fastflux/README.md#choosing-a-transport).
+
+Run the [mixed FastFlux example](fastflux/example/main.go) from the repository root. Port 8081 lets it run alongside the hello server.
+
+```bash
+(cd fastflux && go run ./example -mixed -addr 127.0.0.1:8081)
+```
+
+In a second terminal, request JSON and a stream of server-sent events. The first call returns `{"id":"42"}`. The second delivers three events one second apart.
+
+```bash
+curl -i http://127.0.0.1:8081/json/42
+curl -N http://127.0.0.1:8081/events
+```
 
 ## Define an operation
 
-An operation takes a `flux.Context` and a typed input, then returns a result and an error. Attach validation to the operation so every caller follows the same rules. The opening example uses these types and functions.
+The examples import `github.com/herlanai/omniflux` as `flux`. OmniFlux uses [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4) for JSON. The optional [mcpflux adapter](mcpflux/mcp.go) uses the [official MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1.
+
+This simplified version of the hello example binds the operation to a POST route with `AcceptJSON` and publishes it as an MCP tool with `Publish`.
+
+```go
+hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
+
+tools := mcpflux.New("omniflux-hello", "0.1.0")
+mcpflux.Publish(tools, hello)
+
+app := flux.Compile(
+    flux.AcceptJSON("/v1/greet", hello).Through(flux.MaxBody(1 << 20)),
+    mcpflux.Streamable("/agent/mcp", tools, mcpflux.Options{MaxBodyBytes: 1 << 20}),
+)
+```
+
+The validator and the business function both receive a `flux.Context` and a typed input.
 
 ```go
 type input struct {
@@ -85,7 +120,7 @@ func greet(ctx flux.Context, in input) (output, error) {
 
 `ctx.Transport()` returns `flux.Web`, `flux.MCP`, or `flux.Local`. HTTP handlers can access `Pattern()`, `Path()`, `Query()`, and `Request`. MCP tools can read headers forwarded by the SDK. When no HTTP request is available, `Request` is nil. `RequestID()` reads the incoming `X-Request-ID` and returns an empty string if it is absent. Never use it for authentication.
 
-Use `ctx.Request` and its body only while the handler runs. Native routes may reuse the request after the handler returns. For background work, copy the fields you need, such as `ctx.TraceID()`. If you need independent headers or a URL, use `ctx.Request.Clone(ctx.Context)` before returning. The clone still shares the body.
+Use `ctx.Request`, its URL, and its body only while the handler runs. Native routes may reuse the request after the handler returns. For background work, copy the fields you need, such as `ctx.TraceID()`. If you need independent headers or a URL, use `ctx.Request.Clone(ctx.Context)` before returning. The clone still shares the body.
 
 ## Trace IDs
 
@@ -139,7 +174,7 @@ func web() http.Handler {
 - Use `flux.GET` or another method helper with a full `Reply` to choose the status code and response headers.
 - Use `flux.HTTP` to mount a standard Go handler for streaming or connection upgrades.
 
-You can reuse route declarations under multiple prefixes. At startup, `Compile` detects conflicts and builds a read-only `Service`.
+Use `app := service.WithFallback(handler)` to create a service that delegates unknown paths. A known path with an unsupported method still returns 405. You can reuse route declarations under multiple prefixes. At startup, `Compile` detects conflicts and builds a read-only `Service`.
 
 | Task | API |
 | --- | --- |
@@ -223,35 +258,32 @@ Access logs include the duration, status code, response body size in bytes, and 
 
 ## Performance and limitations
 
-[FastFlux](fastflux/README.md) provides a compatible server entry point for Go 1.26+. Replace `flux.NewServer(addr)` with `fastflux.NewServer(addr)`. Auto selects fasthttp for native services on plain TCP with default settings and the standard server for mixed services. Choose `fastflux.Standard` for disconnect cancellation or `fastflux.FastHTTP` to serve mixed HTTP/1.1 routes with buffered uploads. Run `cd fastflux && go run ./example -mixed` for JSON and SSE. See the [managed server benchmarks](benchmarks/managed.md).
+The [FastFlux, Flux, and Gin comparison (Chinese)](benchmarks/engines.md) measured a small, dynamically encoded JSON response from `GET /json/{id}` among 202 routes. The table shows median requests per second across four runs on an Apple M5 with Go 1.27.5 and HTTP/1.1 loopback connections. All 30,618,523 responses passed validation.
 
-With 384 ordinary keep-alive clients, six-run median throughput was 106,993 requests/s for the default server, 108,579 for FastFlux and 107,288 for Gin. The ranges overlapped. With six connections each pipelining 64 independent GETs, FastFlux reached 1,314,470 requests/s versus 253,151 for Gin (5.19×). Both tests ran on loopback. No workload reached 100×. See the [transport report and raw measurements (Chinese)](benchmarks/transport.md).
+| Client and concurrency | Flux | FastFlux Auto | Gin | Gin with tracing |
+| --- | ---: | ---: | ---: | ---: |
+| Go `http.Client`, 96 clients | 113,373 | 111,741 | 116,624 | 104,503 |
+| Go `http.Client`, 384 clients | 117,244 | 127,516 | 124,384 | 117,690 |
+| Reused buffers, 384 connections, one request at a time | 147,873 | 143,187 | 147,680 | 147,498 |
+| Reused buffers, 6 connections, pipeline depth 64 | 297,948 | 1,430,489 | 301,705 | 287,277 |
 
-### Earlier results
+With ordinary keep-alive clients, FastFlux throughput was 4.2% below Gin at 96 clients and 2.5% above Gin at 384. Their sample ranges overlapped. **At pipeline depth 64**, FastFlux delivered 4.80× the throughput of Flux and 4.74× that of Gin. Each connection sent 64 independent requests before reading the responses in order. The client and any intermediaries must support HTTP/1.1 pipelining.
 
-In the previous round with automatic trace IDs enabled, OmniFlux served 12,531 requests/s for a 135,098-byte chat POST, up from 7,266 before the change. Gin served 7,179 requests/s. For small JSON GETs, OmniFlux ranged from 4.1% below to 0.6% above Gin across the three concurrency levels. These loopback tests did not reach 10× Gin throughput. See the [previous report and raw data (Chinese)](benchmarks/trace-performance.md).
+FastFlux Auto selected `fasthttp` for this native-only service. Flux and FastFlux kept their default trace IDs. Gin v1.12.0 ran in release mode, with `flux.Around` added only in the last column. The test excluded TLS, access logs, databases, and model calls. Measure mixed services, SSE, and MCP separately with your own workload.
 
-These historical measurements predate automatic trace IDs. The tests ran on an Apple M2 Max with Go 1.27.5, Omnic v0.1.3, and Gin v1.12.0. Separate client and server processes used persistent HTTP/1.1 connections over loopback. After warm-up, the client requested a small JSON response. Each value is the median of three runs.
-
-| Concurrent clients | Original Route + JSON QPS | ServeJSON QPS | Gin QPS | ServeJSON P99 | Gin P99 |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 96 | 97,370 | 98,497 | 97,619 | 4.401 ms | 4.565 ms |
-| 384 | 102,158 | 108,778 | 108,868 | 13.743 ms | 12.480 ms |
-| 768 | 106,529 | 107,413 | 106,304 | 26.396 ms | 22.725 ms |
-
-At 384 concurrent clients, `ServeJSON` improved median throughput by 6.5% over the original OmniFlux implementation. Throughput was close to Gin's. At 768 concurrent clients, OmniFlux had higher P99 latency. These results fall short of the 100× target. See the [profiles, raw results, and reproduction steps (Chinese)](benchmarks/README.md).
+[Raw results](benchmarks/engines.txt) · [P99 and reproduction steps](benchmarks/engines.md) · [Managed server comparison](benchmarks/managed.md) · [Earlier measurements](benchmarks/README.md)
 
 ## Verification
 
+The repository contains three Go modules. Running `go test ./...` at the root covers the core module and its examples. Run these checks from the repository root to cover all three.
+
 ```bash
-go doc .
-go doc ./mcpflux
 go vet ./...
 go test -race -cover ./...
+(cd fastflux && go vet ./... && go test -race ./...)
+(cd benchmarks && go vet ./... && go test ./...)
 ```
 
-Integration tests use ephemeral loopback ports and stdio subprocesses. Benchmarks live in a [separate module](benchmarks/README.md).
-
-This release removes the routing and middleware APIs from earlier prototypes. Mount existing standard HTTP handlers with `flux.HTTP`, or delegate unmatched paths to `service.WithFallback(handler)`.
+Integration tests use ephemeral loopback ports and stdio subprocesses. The [full load test](benchmarks/engines.md#复测) runs only when explicitly enabled.
 
 [Container build](Dockerfile) · [Three-replica deployment](deploy/kubernetes.yaml) · [MIT license](LICENSE)

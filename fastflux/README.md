@@ -51,7 +51,7 @@ On a mixed fasthttp listener, each request matches the compiled routing table in
 
 Both fasthttp modes require HTTP/1.1 origin-form targets such as `/items/7?q=x`. They buffer uploads before routing, with a default 1 MiB limit, a 10 second read timeout and a 90 second idle timeout. `srv.MaxRequestBodySize` applies to fasthttp only. Use `flux.MaxBody` for a route limit independent of transport. Native-only Auto rejects upgrades and request trailers. Copy request data, including URL fields, before returning. Handler return cancels the request context. Do not rely on prompt disconnect cancellation under fasthttp. For long-lived MCP sessions and cancellable inference, prefer Standard or Auto with HTTP routes.
 
-The original `fastflux.New(app)` still returns a configurable `*fasthttp.Server` and rejects non-native services at startup. See [managed server measurements](../benchmarks/managed.md) and [HTTP/1.1 pipeline conditions](../benchmarks/transport.md).
+The original `fastflux.New(app)` still returns a configurable `*fasthttp.Server` and rejects non-native services at startup. See the [FastFlux, Flux, and Gin comparison](../benchmarks/engines.md) and [managed server measurements](../benchmarks/managed.md).
 
 ## 运行示例
 
@@ -69,4 +69,4 @@ The original `fastflux.New(app)` still returns a configurable `*fasthttp.Server`
 
 请求处理结束时上下文取消。不要在处理器返回后保留请求、URL 指针或请求体，异步任务需要的数据请提前复制。fasthttp 无法保证客户端断开时立即取消请求。长连接 MCP 和需要及时停止推理的接口建议走默认引擎。
 
-原有 `fastflux.New(app)` 仍返回 `*fasthttp.Server`，只接受纯原生服务。详见[新入口对照压测](../benchmarks/managed.md)和[流水线测试条件](../benchmarks/transport.md)。
+原有 `fastflux.New(app)` 仍返回 `*fasthttp.Server`，只接受纯原生服务。详见 [FastFlux、Flux 与 Gin 同机对照](../benchmarks/engines.md)和[新旧入口对照压测](../benchmarks/managed.md)。

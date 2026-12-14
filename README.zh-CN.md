@@ -2,27 +2,17 @@
 
 [English](README.md) · **简体中文**
 
-一份 Go 业务操作，可以在进程内直接调用，也可以按需发布为 HTTP 接口或 MCP 工具。
+OmniFlux 是一个 Go 框架。定义一次带类型的业务操作，就能在进程内调用、绑定到 HTTP 接口或发布为 MCP（Model Context Protocol）工具。三个入口共享校验规则和业务逻辑。
 
-```go
-hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
+默认服务端 **Flux** 使用 Go 标准库 `net/http`。可选的 [FastFlux](fastflux/README.md#运行示例) 是独立模块，可在同一套路由上使用 `fasthttp`。只用默认服务端时，无需引入 `fasthttp`。
 
-tools := mcpflux.New("hello", "0.1.0")
-mcpflux.Publish(tools, hello)
-
-app := flux.Compile(
-    flux.AcceptJSON("/v1/greet", hello).Through(flux.MaxBody(1 << 20)),
-    mcpflux.Streamable("/agent/mcp", tools, mcpflux.Options{}),
-)
-```
-
-这里的 `flux` 是 `github.com/herlanai/omniflux` 的导入别名。HTTP 传输使用 Go 标准库，JSON 编解码使用 [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4)。可选的 [mcpflux](mcpflux/mcp.go) 适配层使用[官方 Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1。
-
-[设计与部署](docs/architecture.md) · [完整服务](examples/hello/main.go) · [智能体客户端](examples/agent/main.go) · [性能报告](benchmarks/README.md)
+[本地体验](#本地体验) · [选择服务端](#选择服务端) · [完整服务](examples/hello/main.go) · [智能体客户端](examples/agent/main.go) · [设计与部署](docs/architecture.md) · [性能与限制](#性能与限制)
 
 ## 本地体验
 
-模块最低版本为 Go 1.25，开发、CI 和容器构建使用 Go 1.27.5。在仓库根目录启动服务，默认只监听 127.0.0.1。
+核心模块要求 Go 1.25 及以上，FastFlux 和压测模块要求 Go 1.26 及以上。仓库指定的工具链、CI 和容器构建均使用 Go 1.27.5。
+
+在仓库根目录启动 [hello 示例](examples/hello/main.go)。它使用 `flux.NewServer`，默认监听 `127.0.0.1:8080`。
 
 ```bash
 go run ./examples/hello
@@ -38,11 +28,56 @@ go run ./examples/agent -name Ada
 
 两个入口均返回 `{"message":"Hello, Ada!"}`。示例客户端执行工具发现和调用，不连接大模型。支持 Streamable HTTP 的客户端可连接 `http://127.0.0.1:8080/agent/mcp`。本地 stdio 客户端可启动 `go run ./examples/hello -stdio`，将工作目录设为仓库根目录。
 
-示例只提供公开的问候操作，未配置用户认证。不要将它直接暴露到公网。默认拒绝所有带 Origin 的 MCP 请求。浏览器接入、身份验证和工具授权见[部署约定](docs/architecture.md)。
+示例通过 MCP 只发布了 `greet` 工具。HTTP 还提供 `GET /v1/users/{id}` 和 `/livez`、`/readyz` 探针。示例未配置用户认证。不要将它直接暴露到公网。默认拒绝所有带 Origin 的 MCP 请求。浏览器接入、身份验证和工具授权见[部署约定](docs/architecture.md)。
+
+## 选择服务端
+
+已有项目可以继续使用 `srv := flux.NewServer(addr)`。默认服务端支持标准 HTTP 处理器、中间件、流式上传和客户端断线取消，适合上面的 HTTP 与 MCP 示例。
+
+需要使用 FastFlux 时，在应用中导入 `github.com/herlanai/omniflux/fastflux`，改用 `srv := fastflux.NewServer(addr)`。默认使用 `fastflux.Auto`，可在启动前设置 `srv.Mode` 切换模式。两种服务端都提供 `srv.Ready`、`srv.ListenAndServe(ctx, app)` 和 `srv.Serve(ctx, ln, app)`，也都支持通过 `DrainDelay` 和 `ShutdownTimeout` 配置优雅停机。
+
+| FastFlux 模式 | 选择规则 |
+| --- | --- |
+| `fastflux.Auto`（默认） | 仅当传入纯原生的 `*flux.Service`、普通 TCP 监听器且 HTTP 配置保持默认时使用 `fasthttp`。其他情况整个监听器使用 `net/http`。 |
+| `fastflux.Standard` | 始终使用 `net/http`。需要 HTTP/2、流式上传或断线取消时选用。HTTP/2 还需配置相应协议或 TLS。 |
+| `fastflux.FastHTTP` | 要求普通 TCP 监听器和默认 HTTP 配置（地址除外）。原生路由同步执行，标准 HTTP 处理器和中间件通过适配器运行，可在同一端口提供 JSON、SSE 和 WebSocket。 |
+
+**自动选择发生在启动时。** `flux.MaxBody` 和 `flux.Capacity` 都是标准 HTTP 中间件。使用其中任意一个，或加入 `flux.HTTP`、`flux.Files`、MCP、`WithFallback` 或 `flux.Around`，都会让 Auto 选择 `net/http`。因此只替换 hello 示例的构造函数，实际使用的引擎仍是 `net/http`。
+
+使用 `fasthttp` 时，请求体在路由前完整缓冲，默认上限为 1 MiB，可通过 `srv.MaxRequestBodySize` 调整。客户端断开时，请求上下文可能不会立即取消。底层入口 `fastflux.New(app)` 仍只接受纯原生服务。详见 [FastFlux 配置与限制](fastflux/README.md#运行示例)。
+
+在仓库根目录启动 [FastFlux 混合示例](fastflux/example/main.go)。这里选用 8081 端口，可以和 hello 示例同时运行。
+
+```bash
+(cd fastflux && go run ./example -mixed -addr 127.0.0.1:8081)
+```
+
+在另一个终端请求 JSON 和事件流。第一个请求返回 `{"id":"42"}`，第二个请求每秒收到一条事件，共三条。
+
+```bash
+curl -i http://127.0.0.1:8081/json/42
+curl -N http://127.0.0.1:8081/events
+```
 
 ## 定义操作
 
-业务代码接收 `flux.Context` 和具体输入类型，返回结果和错误。输入校验写在操作上，所有入口共享。下面是开头示例所用的函数。
+示例将 `github.com/herlanai/omniflux` 导入为 `flux`。JSON 编解码使用 [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4)，可选的 [mcpflux 适配器](mcpflux/mcp.go) 使用[官方 MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) v1.9.1。
+
+下面从 hello 示例中提取了操作定义和发布逻辑。`AcceptJSON` 绑定 POST 路由，`Publish` 将同一操作加入 MCP 工具列表。
+
+```go
+hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
+
+tools := mcpflux.New("omniflux-hello", "0.1.0")
+mcpflux.Publish(tools, hello)
+
+app := flux.Compile(
+    flux.AcceptJSON("/v1/greet", hello).Through(flux.MaxBody(1 << 20)),
+    mcpflux.Streamable("/agent/mcp", tools, mcpflux.Options{MaxBodyBytes: 1 << 20}),
+)
+```
+
+校验函数和业务函数都接收 `flux.Context` 和具体的输入类型。
 
 ```go
 type input struct {
@@ -82,7 +117,7 @@ func greet(ctx flux.Context, in input) (output, error) {
 
 `Transport()` 区分 `flux.Web`、`flux.MCP` 和 `flux.Local`。HTTP 路由可以读取 `Pattern()`、`Path()`、`Query()` 和 `Request`。MCP 工具可以读取 SDK 提供的请求头。没有 HTTP 请求时 `Request` 为 nil。请求 ID 来自传入的 X-Request-ID，未提供时返回空字符串，不用于鉴权。
 
-`ctx.Request` 和请求体仅在处理器执行期间有效。原生路由可能在处理器返回后复用请求对象。后台任务请提前提取 `ctx.TraceID()` 等所需字段。若需独立保存请求头或 URL，可在返回前调用 `ctx.Request.Clone(ctx.Context)`，克隆后的请求仍共享原请求体。
+`ctx.Request`、URL 指针和请求体仅在处理器执行期间有效。原生路由可能在处理器返回后复用请求对象。后台任务请提前提取 `ctx.TraceID()` 等所需字段。若需独立保存请求头或 URL，可在返回前调用 `ctx.Request.Clone(ctx.Context)`，克隆后的请求仍共享原请求体。
 
 ## 默认链路追踪 ID
 
@@ -132,7 +167,9 @@ func web() http.Handler {
 
 `GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD` 和 `OPTIONS` 都只接收路径与处理函数。自定义方法和已有代码仍可使用 `flux.Route("PURGE /cache", purge)`。
 
-成功时固定返回 200 的 JSON 端点可用 `flux.ServeJSON("/users/{id}", lookup)` 直接返回数据，默认使用 GET，直接写出时复用输出缓冲区。需要动态状态码或响应头时，用 `flux.GET` 等方法返回完整的 `Reply`。流式响应和升级连接可用 `flux.HTTP` 直接接入标准库处理器。路由声明可以复用到多个前缀下，`Compile` 会在启动时检查冲突并生成只读的 `Service`。
+成功时固定返回 200 的 JSON 端点可用 `flux.ServeJSON("/users/{id}", lookup)` 直接返回数据，默认使用 GET，直接写出时复用输出缓冲区。需要动态状态码或响应头时，用 `flux.GET` 等方法返回完整的 `Reply`。流式响应和升级连接可用 `flux.HTTP` 直接接入标准库处理器。使用 `app := service.WithFallback(handler)` 得到可接管未知路径的新服务。已知路径收到不支持的方法时仍返回 405。
+
+路由声明可以复用到多个前缀下，`Compile` 会在启动时检查冲突并生成只读的 `Service`。
 
 | 任务 | 入口 |
 | --- | --- |
@@ -208,33 +245,32 @@ handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Re
 
 ## 性能与限制
 
-[FastFlux](fastflux/README.md) 提供与默认服务端一致的启动入口，要求 Go 1.26 及以上。将 `flux.NewServer(addr)` 换成 `fastflux.NewServer(addr)` 即可。默认配置下，普通 TCP 上的纯原生服务走 fasthttp，混合服务走标准库。依赖断线取消时请指定 `fastflux.Standard`。使用 `fastflux.FastHTTP` 可在同一个 HTTP/1.1 端口运行原生 JSON 和 SSE，上传会完整缓冲。运行 `cd fastflux && go run ./example -mixed` 体验示例。详见[新入口对照压测](benchmarks/managed.md)。
+以下是 [FastFlux、Flux 与 Gin 同机对照](benchmarks/engines.md)的四轮中位吞吐量，单位为请求数/秒。测试在 Apple M5 上使用 Go 1.27.5，通过 HTTP/1.1 回环长连接访问 202 条路由中的 `GET /json/{id}`，动态编码小型 JSON。共校验 30,618,523 次响应，失败数为零。
 
-普通长连接 384 并发下，默认服务端、FastFlux 和 Gin 的六轮中位数分别为 106,993、108,579 和 107,288 QPS，样本区间重叠。客户端主动使用 HTTP/1.1 流水线时，6 条连接各连续发送 64 个独立 GET，FastFlux 为 1,314,470 QPS，Gin 为 253,151 QPS，约 5.19 倍。以上均为本机回环测试，没有达到 100 倍目标。详见[传输层复核与原始数据](benchmarks/transport.md)。
+| 客户端与并发方式 | Flux | FastFlux Auto | Gin | Gin + 同等追踪 |
+| --- | ---: | ---: | ---: | ---: |
+| Go `http.Client`，96 并发 | 113,373 | 111,741 | 116,624 | 104,503 |
+| Go `http.Client`，384 并发 | 117,244 | 127,516 | 124,384 | 117,690 |
+| 复用缓冲区，384 条连接逐次等待 | 147,873 | 143,187 | 147,680 | 147,498 |
+| 复用缓冲区，6 条连接，每条流水线深度 64 | 297,948 | 1,430,489 | 301,705 | 287,277 |
 
-### 历史结果
+普通长连接下，FastFlux 相比 Gin 在 96 并发时低 4.2%，在 384 并发时高 2.5%。两者样本区间重叠。**流水线深度为 64 时**，FastFlux 吞吐是 Flux 的 4.80 倍、Gin 的 4.74 倍。客户端要在每条连接上连续发送 64 个独立请求后再依次读取响应，中间代理也需要支持这种用法。
 
-上一轮开启默认追踪后，135,098 字节聊天 POST 吞吐从 7,266 提升到 12,531 QPS，Gin 为 7,179 QPS。小 JSON GET 在三档并发下相对 Gin 的差距为 −4.1% 到 +0.6%。本机回环测试未达到 Gin 的 10 倍。详见[上一轮剖析与原始记录](benchmarks/trace-performance.md)。
+本次测试的 FastFlux Auto 运行纯原生路由，使用 `fasthttp`。Flux 和 FastFlux 都开启默认追踪。Gin v1.12.0 使用 Release 模式，最后一列另加 `flux.Around`。测试未启用 TLS、访问日志、数据库或模型调用。混合服务、SSE 和 MCP 需按实际负载单独评估。
 
-以下历史数据采集于默认生成追踪 ID 之前。测试在 Apple M2 Max 上使用 Go 1.27.5、Omnic v0.1.3 和 Gin v1.12.0。客户端与服务端分进程，使用本机 HTTP/1.1 长连接，预热后请求小 JSON。以下是三轮中位数。
-
-| 并发 | 原 Route + JSON QPS | ServeJSON QPS | Gin QPS | ServeJSON P99 | Gin P99 |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 96 | 97,370 | 98,497 | 97,619 | 4.401 ms | 4.565 ms |
-| 384 | 102,158 | 108,778 | 108,868 | 13.743 ms | 12.480 ms |
-| 768 | 106,529 | 107,413 | 106,304 | 26.396 ms | 22.725 ms |
-
-384 并发时相对原版的中位吞吐提高 6.5%。两框架的吞吐接近，768 并发时 OmniFlux 尾延迟更高。数据未达到 100 倍目标。详见[性能剖析、测试记录与复测方法](benchmarks/README.md)。
+[原始记录](benchmarks/engines.txt) · [P99 与复测命令](benchmarks/engines.md) · [新旧入口对照](benchmarks/managed.md) · [历史测试](benchmarks/README.md)
 
 ## 验证
 
+仓库包含三个 Go 模块。根目录的 `go test ./...` 只覆盖核心模块及其示例。可在仓库根目录分别执行以下检查。
+
 ```bash
-go doc .
-go doc ./mcpflux
 go vet ./...
 go test -race -cover ./...
+(cd fastflux && go vet ./... && go test -race ./...)
+(cd benchmarks && go vet ./... && go test ./...)
 ```
 
-集成测试使用临时回环端口和 stdio 子进程。性能测试放在[独立模块](benchmarks/README.md)。本版是一次破坏性重构，早期原型的路由和中间件接口已移除。已有的标准 HTTP 处理器可以通过 `flux.HTTP` 挂载，或用 `service.WithFallback(handler)` 接管未知路径。
+集成测试会使用临时回环端口和 stdio 子进程。完整压测需[单独启动](benchmarks/engines.md#复测)。
 
 [容器构建](Dockerfile) · [三副本部署示例](deploy/kubernetes.yaml) · [MIT 许可证](LICENSE)

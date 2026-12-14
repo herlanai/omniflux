@@ -26,9 +26,9 @@ flowchart TB
 
 ## 可选 HTTP/1.1 传输
 
-默认服务继续使用 `net/http`。独立的 [FastFlux 模块](../fastflux/README.md) 使用 fasthttp 驱动连接，在同一个回调中执行已编译的原生服务，避免额外启动适配 goroutine。它按原始请求目标解析路径，复制需要保留的元数据，在归还编码缓冲区前复制响应体。请求体预先缓冲，默认上限 1 MiB。原生中间件和追踪使用同一条调用链。
+默认的 `flux.NewServer` 始终使用 `net/http`。独立的 [FastFlux 模块](../fastflux/README.md#运行示例)提供 `fastflux.NewServer`，启动时为整个监听器选择一次传输方式。默认的 Auto 模式只在纯原生服务、普通 TCP 监听器和默认 HTTP 配置同时满足时使用 fasthttp。混合服务和包装后的处理器走 `net/http`。需要断线取消、流式上传或 HTTP/2 时，可以显式指定 `fastflux.Standard`。
 
-只有 `app.NativeOnly()` 为 true 时才可以使用这个入口。MCP、标准 HTTP 中间件、流式响应、HTTP/2 及依赖客户端断线取消的服务使用默认服务器。可将两类路由分别编译后监听不同端口。见[传输层复测](../benchmarks/transport.md)。
+显式选择 `fastflux.FastHTTP` 时，同一 HTTP/1.1 连接上的请求可以匹配不同类型的路由。普通原生请求在 fasthttp 回调中同步执行，标准 HTTP 处理器、中间件和协议升级等通过适配器执行。上传在路由前完整缓冲，默认上限为 1 MiB。原有底层入口 `fastflux.New(app)` 仍要求 `app.NativeOnly()` 为 true。见[新旧入口对照](../benchmarks/managed.md)和[三种服务端压测](../benchmarks/engines.md)。
 
 ## 操作与发布
 

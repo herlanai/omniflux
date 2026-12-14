@@ -1,10 +1,13 @@
 # 高并发复测与瓶颈分析
 
-[新版 FastFlux、默认 Flux 和 Gin 同机对照](engines.md)使用各自的服务端入口，分别测量普通长连接与 HTTP/1.1 流水线，并加入开启相同追踪规则的 Gin 对照组。
+[FastFlux、Flux 与 Gin 同机对照](engines.md)使用 `fastflux.NewServer` 和 `flux.NewServer`，比较普通长连接与 HTTP/1.1 流水线，另设开启相同追踪规则的 Gin 对照组。[原始数据](engines.txt)包含四轮吞吐和延迟。普通长连接的样本区间有重叠，流水线数据只适用于支持批量发送独立请求的客户端和代理。
 
-[HTTP 传输层复核](transport.md)包括默认服务端、可选 FastFlux 与 Gin 的六轮 HTTP/1.1 对照，以及固定 384 个在途请求的流水线测试。普通客户端下 FastFlux 的中位吞吐领先 Gin 1.2%–3.5%，未达到 100 倍目标。
+[新旧入口对照](managed.md)比较旧版 `fastflux.New`、新版 Auto 和混合服务中原生 JSON 路由的开销。
 
-[上轮默认追踪复测](trace-performance.md)包含三轮小 JSON GET、长短对话 POST、处理器微基准和服务端调度对照。长对话吞吐较旧版提高 72.5%，小 JSON GET 未稳定超过 Gin。
+## 早期传输与追踪测试
+
+- [HTTP 传输层复核](transport.md)记录引入统一入口之前的六轮 HTTP/1.1 对照和流水线测试。
+- [默认追踪复测](trace-performance.md)包含小 JSON GET、长短对话 POST、处理器微基准和服务端调度对照。
 
 ## 默认追踪上线前的历史测试
 
@@ -29,7 +32,7 @@
 1. **压测程序会引入锁竞争。** 初次分进程测试仍使用 httptest.NewServer。[单独采集的服务端剖析](concurrency-profiles.txt)显示，约 74.88% 的采样锁等待位于 httptest 的连接状态回调。它为两个框架都引入额外同步。现改用 [http.Server 与回环监听器](server_test.go)。这项修正改善测量方法，不能计为框架加速。
 2. **传输和调度占主要开销。** 替换压测服务器后，约 72.11% 的服务端 CPU 样本位于系统调用，其他热点包括唤醒、调度和事件等待。按分配字节统计，请求头解析占 22.00%，Reply.write 和 Header.Clone 合计约 34.05%。CPU 样本和锁等待的分母不同，均不能当作请求耗时占比。
 3. **路由优化的端到端收益有上限。** [移除测试锁后的对照](isolated-nethttp.txt)中，384 并发下绕开路由并写入预编码字节的 Plain 为 106,589 QPS，原 OmniFlux 为 108,297，Gin 为 103,151。三者范围接近，绕过路由没有带来数量级的提升。[旧压测对照](isolated-control.txt)第一轮 OmniFlux 开了剖析，单独保留，不参与最终比较。
-4. **更换传输需要计入适配成本。** 在临时模块测试 [fasthttp v1.82.0](https://github.com/valyala/fasthttp/releases/tag/v1.82.0)。[探索性数据](transport-probe.txt)中，384 并发的原服务为 102,363 QPS，NewFastHTTPHandler 适配后为 94,071，原生固定字节响应为 104,744。没有引入该依赖。固定响应只做诊断。该实验最后一轮与另一项试跑短暂重叠，不用于验收。
+4. **更换传输需要计入适配成本。** 在临时模块测试 [fasthttp v1.82.0](https://github.com/valyala/fasthttp/releases/tag/v1.82.0)。[探索性数据](transport-probe.txt)中，384 并发的原服务为 102,363 QPS，NewFastHTTPHandler 适配后为 94,071，原生固定字节响应为 104,744。该轮实验未将 fasthttp 引入核心模块。固定响应只做诊断。该实验最后一轮与另一项试跑短暂重叠，不用于验收。
 
 这些实验表明，单机回环下框架外开销会掩盖处理器差异。它们不足以把每一轮落后都归于同一个原因。生产环境仍需独立负载机、更长的稳定窗口、固定请求速率、错误率和 P99 上限，并覆盖实际中间件。
 
