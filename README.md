@@ -223,7 +223,7 @@ Access logs include the duration, status code, response body size in bytes, and 
 
 ## Performance and limitations
 
-[FastFlux](fastflux/README.md) is an optional HTTP/1.1 transport for synchronous native endpoints. It requires Go 1.26 or later. Run `cd fastflux && go run ./example` in this checkout. Keep the default server for MCP, streaming, standard HTTP layers or disconnect cancellation.
+[FastFlux](fastflux/README.md) provides a compatible server entry point for Go 1.26+. Replace `flux.NewServer(addr)` with `fastflux.NewServer(addr)`. Auto selects fasthttp for native services on plain TCP with default settings and the standard server for mixed services. Choose `fastflux.Standard` for disconnect cancellation or `fastflux.FastHTTP` to serve mixed HTTP/1.1 routes with buffered uploads. Run `cd fastflux && go run ./example -mixed` for JSON and SSE. See the [managed server benchmarks](benchmarks/managed.md).
 
 With 384 ordinary keep-alive clients, six-run median throughput was 106,993 requests/s for the default server, 108,579 for FastFlux and 107,288 for Gin. The ranges overlapped. With six connections each pipelining 64 independent GETs, FastFlux reached 1,314,470 requests/s versus 253,151 for Gin (5.19×). Both tests ran on loopback. No workload reached 100×. See the [transport report and raw measurements (Chinese)](benchmarks/transport.md).
 

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -151,4 +152,30 @@ func TestConcurrentJSON(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func TestNativeTarget(t *testing.T) {
+	app := flux.Compile(flux.GET("/{rest...}", func(c flux.Context) flux.Reply {
+		u := c.Request.URL
+		return flux.Text(200, fmt.Sprintf("%q|%q|%q|%t", u.Path, u.RawPath, u.RawQuery, u.ForceQuery))
+	}))
+	server := fastflux.New(app)
+	var c fasthttp.RequestCtx
+	c.Init(&fasthttp.Request{}, nil, nil)
+	for _, target := range []string{"/hello-._~123", "/x//.././z", "/x/a%2Fb?q=ok", "/中文", "/a?", "/b", "/#x", "/bad%xx"} {
+		c.Response.Reset()
+		c.Request.SetRequestURI(target)
+		server.Handler(&c)
+		u, err := url.ParseRequestURI(target)
+		if err != nil || strings.Contains(target, "#") {
+			if c.Response.StatusCode() != 400 {
+				t.Fatal(target, c.Response.StatusCode())
+			}
+			continue
+		}
+		want := fmt.Sprintf("%q|%q|%q|%t", u.Path, u.RawPath, u.RawQuery, u.ForceQuery)
+		if string(c.Response.Body()) != want {
+			t.Errorf("%s got %s want %s", target, c.Response.Body(), want)
+		}
+	}
 }

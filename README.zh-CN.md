@@ -208,7 +208,7 @@ handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Re
 
 ## 性能与限制
 
-[FastFlux](fastflux/README.md) 是面向同步原生端点的可选 HTTP/1.1 传输模块，要求 Go 1.26 及以上。在本仓库执行 `cd fastflux && go run ./example` 即可运行。使用 MCP、流式响应、标准 HTTP 中间件或依赖断线取消时请保留默认服务端。
+[FastFlux](fastflux/README.md) 提供与默认服务端一致的启动入口，要求 Go 1.26 及以上。将 `flux.NewServer(addr)` 换成 `fastflux.NewServer(addr)` 即可。默认配置下，普通 TCP 上的纯原生服务走 fasthttp，混合服务走标准库。依赖断线取消时请指定 `fastflux.Standard`。使用 `fastflux.FastHTTP` 可在同一个 HTTP/1.1 端口运行原生 JSON 和 SSE，上传会完整缓冲。运行 `cd fastflux && go run ./example -mixed` 体验示例。详见[新入口对照压测](benchmarks/managed.md)。
 
 普通长连接 384 并发下，默认服务端、FastFlux 和 Gin 的六轮中位数分别为 106,993、108,579 和 107,288 QPS，样本区间重叠。客户端主动使用 HTTP/1.1 流水线时，6 条连接各连续发送 64 个独立 GET，FastFlux 为 1,314,470 QPS，Gin 为 253,151 QPS，约 5.19 倍。以上均为本机回环测试，没有达到 100 倍目标。详见[传输层复核与原始数据](benchmarks/transport.md)。
 

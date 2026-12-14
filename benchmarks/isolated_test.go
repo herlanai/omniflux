@@ -27,8 +27,9 @@ func TestHTTPWorker(t *testing.T) {
 		t.Skip("started by TestIsolated")
 	}
 	var h http.Handler
+	managed := name == "Flux" || name == "Auto" || name == "Mixed"
 	for _, r := range tracedRouters() {
-		if name == r.name || name == "FastFlux" && r.name == "OmniFlux" {
+		if name == r.name || (name == "FastFlux" || managed) && r.name == "OmniFlux" {
 			h = r.h
 		}
 	}
@@ -46,19 +47,36 @@ func TestHTTPWorker(t *testing.T) {
 	if h == nil {
 		t.Fatalf("unknown worker %q", name)
 	}
-	if name == "FastFlux" {
-		s := fastflux.New(h.(*flux.Service))
+	if name == "FastFlux" || managed {
 		ln, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
 		}
 		done := make(chan error, 1)
-		go func() { done <- s.Serve(ln) }()
+		var shutdown func(context.Context) error
+		if name == "FastFlux" {
+			s := fastflux.New(h.(*flux.Service))
+			go func() { done <- s.Serve(ln) }()
+			shutdown = s.ShutdownWithContext
+		} else {
+			s := fastflux.NewServer("")
+			if name == "Mixed" {
+				h = h.(*flux.Service).WithFallback(http.NotFoundHandler())
+				s.Mode = fastflux.FastHTTP
+			}
+			run, stop := context.WithCancel(t.Context())
+			serve := s.Serve
+			if name == "Flux" {
+				serve = flux.NewServer("").Serve
+			}
+			go func() { done <- serve(run, ln, h) }()
+			shutdown = func(context.Context) error { stop(); return nil }
+		}
 		fmt.Println("http://" + ln.Addr().String())
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
-		if err := s.ShutdownWithContext(ctx); err != nil {
+		if err := shutdown(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if err := <-done; err != nil {
@@ -144,6 +162,59 @@ func TestTransport(t *testing.T) {
 	}
 }
 
+// TestEngines uses the public server constructors. Rotate both framework
+// and workload order. The depth-one wire client controls for client overhead.
+func TestEngines(t *testing.T) {
+	if os.Getenv("OMNIFLUX_ENGINES") != "1" {
+		t.Skip("set OMNIFLUX_ENGINES=1")
+	}
+	if os.Getenv("OMNIFLUX_WIRE") == "1" {
+		t.Fatal("unset OMNIFLUX_WIRE for the http.Client comparison")
+	}
+	names := []string{"Auto", "Flux", "Gin", "GinTrace"}
+	fmt.Println("http.Client: round,clients,framework,requests,failed,req_per_sec,p50_ms,p99_ms")
+	fmt.Println("wire: round,connections,depth,framework,requests,failed_batches,req_per_sec,batch_p50_ms,batch_p99_ms")
+	for round := 1; round <= len(names); round++ {
+		for _, name := range names {
+			withWorker(t, round, name, 0, func(base string) {
+				for i := range 4 {
+					switch (i + round - 1) % 4 {
+					case 0:
+						measure(t, round, 96, name, base)
+					case 1:
+						measure(t, round, 384, name, base)
+					case 2:
+						measureBatches(t, round, 384, name, base, 1, true)
+					case 3:
+						measureBatches(t, round, 6, name, base, 64, true)
+					}
+				}
+			})
+		}
+		names = append(names[1:], names[0])
+	}
+}
+
+// TestManaged compares the same native route on each transport. Optionally
+// supply an older test binary to run its FastFlux worker as the baseline.
+func TestManaged(t *testing.T) {
+	if os.Getenv("OMNIFLUX_MANAGED") != "1" {
+		t.Skip("set OMNIFLUX_MANAGED=1")
+	}
+	fmt.Println("round,connections,depth,framework,requests,failed_batches,req_per_sec,batch_p50_ms,batch_p99_ms")
+	names := []string{"FastFlux", "Auto", "Mixed"}
+	for round := 1; round <= len(names); round++ {
+		for _, name := range names {
+			withWorker(t, round, name, 0, func(base string) {
+				for _, depth := range []int{1, 64} {
+					measureBatches(t, round, 384/depth, name, base, depth, true)
+				}
+			})
+		}
+		names = append(names[1:], names[0])
+	}
+}
+
 // TestPipeline keeps up to 384 requests outstanding. Each response must
 // match the corresponding path in order. Latencies cover a complete batch.
 func TestPipeline(t *testing.T) {
@@ -189,6 +260,9 @@ func withWorker(t *testing.T, round int, name string, procs int, run func(string
 		t.Fatal(err)
 	}
 	worker := name
+	if name == "FastFlux" && os.Getenv("OMNIFLUX_FAST_BASELINE") != "" {
+		bin = os.Getenv("OMNIFLUX_FAST_BASELINE")
+	}
 	if name == "Baseline" {
 		bin = os.Getenv("OMNIFLUX_BASELINE")
 		worker = "OmniFlux"

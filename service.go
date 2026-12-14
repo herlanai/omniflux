@@ -199,6 +199,23 @@ func (s *Service) NativeOnly() bool {
 	return !s.hasHTTP && s.fallback == nil
 }
 
+// NativeHandler returns the matched synchronous handler, or nil for HTTP
+// layers, HTTP handlers and misses. Transports must supply the decoded URL.Path
+// and invoke the result only for the same method and path.
+func (s *Service) NativeHandler(method, path string) http.Handler {
+	if routes := s.methods[method]; routes != nil {
+		if hit := routes.find(path); hit != nil && hit.native {
+			return hit
+		}
+	}
+	return nil
+}
+
+func (hit *target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	r.Pattern = hit.pattern
+	hit.serve(w, r)
+}
+
 // ServeHTTP matches the decoded URL.Path without redirects or path cleaning.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var routes *index
@@ -212,8 +229,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if routes != nil {
 		if hit := routes.find(r.URL.Path); hit != nil {
-			r.Pattern = hit.pattern
-			hit.serve(w, r)
+			hit.ServeHTTP(w, r)
 			return
 		}
 	}

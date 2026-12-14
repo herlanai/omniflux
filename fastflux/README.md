@@ -2,57 +2,71 @@
 
 [English](#run-the-example) · [简体中文](#运行示例)
 
-FastFlux is an optional HTTP/1.1 transport for synchronous OmniFlux routes. It uses fasthttp v1.82.0 to handle connections and keeps the compiled OmniFlux router, `flux.Context`, native middleware, trace IDs and JSON codec. The default server still uses Go's `net/http`.
+FastFlux is an optional server for OmniFlux. It requires Go 1.26 or later. The module in this checkout uses a local replacement for OmniFlux. The core module keeps its standard library HTTP server and does not import fasthttp.
 
 ## Run the example
 
-This module requires Go 1.26 or later. The current checkout links to the local OmniFlux module using `replace`. Run these commands from the repository root.
-
-```bash
-cd fastflux
-go run ./example -addr 127.0.0.1:8080
-```
-
-In another terminal, run `curl -i http://127.0.0.1:8080/json/42`. Expect a JSON body of `{"id":"42"}` and an `X-Trace-Id` response header. The [example](example/main.go) handles shutdown signals.
+From the repository root, run `cd fastflux && go run ./example -mixed`. In another terminal, run `curl -i http://127.0.0.1:8080/json/42` and `curl -N http://127.0.0.1:8080/events`. The [example](example/main.go) serves JSON, three SSE events and a readiness probe at `/readyz`. Omit `-mixed` for native routes only.
 
 ```go
 package main
 
 import (
+    "context"
     "log"
+    "os"
+    "os/signal"
 
     flux "github.com/herlanai/omniflux"
     "github.com/herlanai/omniflux/fastflux"
 )
 
 func main() {
+    ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+    defer stop()
+    srv := fastflux.NewServer(":8080")
     app := flux.Compile(
-        flux.GET("/health", func(c flux.Context) flux.Reply {
-            return flux.Text(200, "ok")
+        flux.GET("/readyz", srv.Ready),
+        flux.ServeJSON("/items/{id}", func(c flux.Context) string {
+            return c.Path("id")
         }),
     )
-    server := fastflux.New(app)
-    server.MaxRequestBodySize = 1 << 20
-    log.Fatal(server.ListenAndServe("127.0.0.1:8080"))
+    if err := srv.ListenAndServe(ctx, app); err != nil {
+        log.Fatal(err)
+    }
 }
 ```
 
-### Choosing the transport
+## Choosing a transport
 
-- Use FastFlux for fully buffered responses on native routes, including `ServeJSON` and `AcceptJSON`. The server accepts HTTP/1.1 origin-form targets such as `/items/7?q=x`. The default request body limit is 1 MiB per request. Configure it before serving. The read and idle timeouts are 10 and 90 seconds.
-- `fastflux.New` panics at startup if `app.NativeOnly()` is false. Keep the default server for `flux.HTTP`, files, fallbacks, standard HTTP layers (including `MaxBody` and `Capacity`), streaming, upgrades, trailers, HTTP/2 or MCP. In a mixed deployment, build separate services for separate listeners.
-- The request context is canceled when the handler finishes. Use the default server if your application depends on cancellation when the client disconnects. Copy the fields you need before returning. Never retain the request or its body.
-- FastFlux buffers responses and controls HTTP framing. It recovers handler panics with a 500. Requests rejected before routing receive a fresh trace ID. Do not enable request body streaming on this adapter.
-- The largest measured gain required a client sending several independent GETs on one connection before waiting for responses. Ordinary clients sending one request at a time see much smaller differences. Check the [conditions and raw data](../benchmarks/transport.md).
+Set `srv.Mode` before calling `ListenAndServe(ctx, handler)` or `Serve(ctx, listener, handler)`. The server chooses one transport for the listener. Cancellation marks the server unready, waits for `DrainDelay`, then drains requests for up to `ShutdownTimeout` (default 30 seconds). The application owns hijacked connections.
+
+| Mode | Behavior |
+| --- | --- |
+| `fastflux.Auto` (default) | Uses fasthttp for a native-only compiled service on plain TCP with untouched HTTP settings. HTTP layers, `flux.HTTP`, files, fallbacks, MCP, outer wrappers, custom HTTP settings or a wrapped listener select the standard server for the entire service. |
+| `fastflux.Standard` | Uses the default OmniFlux server. Select this even for native endpoints that rely on client disconnect cancellation, streaming uploads or standard HTTP semantics. Configure HTTP/2 on `srv.HTTP` or serve a TLS listener with ALPN. |
+| `fastflux.FastHTTP` | Explicitly serves mixed HTTP/1.1 routes on plain TCP. Custom `srv.HTTP` settings other than the address and wrapped listeners are rejected. Use this for native JSON alongside HTTP handlers, files, SSE or WebSockets. |
+
+On a mixed fasthttp listener, each request matches the compiled routing table independently. Native endpoints stay synchronous. HTTP routes and layers, fallbacks, upgrades and request trailers use the fasthttp HTTP adaptor. An outer HTTP wrapper puts every request through the adaptor. Call `http.NewResponseController(w).Flush()` for each SSE event. Adapted responses flush automatically above 32 KiB. The adapted path recovers panics and aborts committed responses.
+
+Both fasthttp modes require HTTP/1.1 origin-form targets such as `/items/7?q=x`. They buffer uploads before routing, with a default 1 MiB limit, a 10 second read timeout and a 90 second idle timeout. `srv.MaxRequestBodySize` applies to fasthttp only. Use `flux.MaxBody` for a route limit independent of transport. Native-only Auto rejects upgrades and request trailers. Copy request data, including URL fields, before returning. Handler return cancels the request context. Do not rely on prompt disconnect cancellation under fasthttp. For long-lived MCP sessions and cancellable inference, prefer Standard or Auto with HTTP routes.
+
+The original `fastflux.New(app)` still returns a configurable `*fasthttp.Server` and rejects non-native services at startup. See [managed server measurements](../benchmarks/managed.md) and [HTTP/1.1 pipeline conditions](../benchmarks/transport.md).
 
 ## 运行示例
 
-FastFlux 是可选的同步 HTTP/1.1 服务端，复用原生路由、中间件、`flux.Context`、追踪 ID 和 JSON 编解码。独立模块要求 Go 1.26 及以上，当前使用 `replace` 引用仓库内的框架代码。默认服务端仍使用 `net/http`。
+在仓库根目录运行 `cd fastflux && go run ./example -mixed`。另开终端执行 `curl -i http://127.0.0.1:8080/json/42` 和 `curl -N http://127.0.0.1:8080/events`，可看到 JSON 和逐条到达的三条 SSE 事件。去掉 `-mixed` 就只注册原生路由。模块要求 Go 1.26 及以上。
 
-在仓库根目录执行 `cd fastflux && go run ./example`，再从另一个终端执行 `curl -i http://127.0.0.1:8080/json/42`。响应包含 `X-Trace-Id` 和 `{"id":"42"}`。完整代码见[示例服务](example/main.go)。
+已有应用可将 `flux.NewServer(addr)` 换成 `fastflux.NewServer(addr)`。继续使用 `srv.Ready`、`srv.DrainDelay`、`srv.ShutdownTimeout`、`srv.Serve` 和 `srv.ListenAndServe`。取消上下文时，服务先停止就绪，等候摘流，再等待在途请求完成。超时后关闭仍由服务持有的连接。接管后的 WebSocket 连接由应用管理。
 
-- 适用于原生路由、原生中间件、`ServeJSON` 和 `AcceptJSON`。请求路径需使用 `/items/7?q=x` 这样的形式。请求体和响应均完整缓冲，默认请求体上限为 1 MiB，启动前可通过 `server.MaxRequestBodySize` 调整。读取和空闲超时分别为 10 秒和 90 秒。
-- `app.NativeOnly()` 返回 false 时，`fastflux.New` 会在启动阶段触发 panic。使用 `flux.HTTP`、静态文件、Fallback、标准 HTTP 中间件（包括 `MaxBody` 和 `Capacity`）、MCP、SSE、HTTP/2、协议升级或 HTTP 尾部字段时请保留默认服务端。混用时可分开编译路由并监听不同端口。
-- 请求上下文在处理器返回时取消。依赖客户端断线取消的业务请使用默认服务端。请求对象和请求体仅在处理器执行期间有效，后台任务所需信息请提前复制。请保持请求体流式读取关闭。
-- 响应长度与传输编码由传输层控制。处理器 panic 会返回 500。路由前拒绝的请求会获得新追踪 ID。
-- 最大的吞吐提升出现在客户端主动使用 HTTP/1.1 流水线的场景。每次等待响应后才发送下一个请求的普通客户端，收益小得多。详见[对比数据与复测方法](../benchmarks/transport.md)。
+| 启动前设置 | 引擎与适用场景 |
+| --- | --- |
+| `srv.Mode = fastflux.Auto`（默认） | 纯原生服务、普通 TCP 监听器、默认 HTTP 配置同时满足时走 fasthttp。加入标准 HTTP 中间件、文件、Fallback、MCP、外层包装，或使用自定义 HTTP 配置、TLS 等包装监听器时，整个服务走默认引擎。 |
+| `srv.Mode = fastflux.Standard` | 强制使用默认引擎。依赖断线取消、流式上传或完整标准库行为时使用此模式。HTTP/2 需要配置协议或使用支持 ALPN 的 TLS 监听器。 |
+| `srv.Mode = fastflux.FastHTTP` | 在同一个普通 TCP 端口混用原生接口和 HTTP 处理器。每次请求独立匹配路由。原生接口同步执行，标准 HTTP 路由、中间件、文件、Fallback、协议升级和请求尾部字段走适配器。包装整个服务会让全部请求经过适配器。除地址外，自定义 HTTP 配置和包装监听器会在启动时返回错误。 |
+
+使用 fasthttp 时需发送 HTTP/1.1 请求，目标形式为 `/items/7?q=x`。上传会在路由前完整缓冲，默认上限 1 MiB，读超时 10 秒，空闲超时 90 秒。`srv.MaxRequestBodySize` 仅作用于 fasthttp，跨引擎的路由大小限制请使用 `flux.MaxBody`。纯原生 Auto 会拒绝协议升级和请求尾部字段。适配器对超过 32 KiB 的响应自动开始流式发送。SSE 每条事件请主动调用 `http.NewResponseController(w).Flush()`。
+
+请求处理结束时上下文取消。不要在处理器返回后保留请求、URL 指针或请求体，异步任务需要的数据请提前复制。fasthttp 无法保证客户端断开时立即取消请求。长连接 MCP 和需要及时停止推理的接口建议走默认引擎。
+
+原有 `fastflux.New(app)` 仍返回 `*fasthttp.Server`，只接受纯原生服务。详见[新入口对照压测](../benchmarks/managed.md)和[流水线测试条件](../benchmarks/transport.md)。

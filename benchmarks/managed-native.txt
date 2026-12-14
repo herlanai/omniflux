@@ -1,0 +1,15 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/fastflux
+cpu: Apple M5
+BenchmarkNative/Strict-10         	  793023	       553.5 ns/op	     272 B/op	      12 allocs/op
+BenchmarkNative/Strict-10         	  816742	       528.6 ns/op	     272 B/op	      12 allocs/op
+BenchmarkNative/Strict-10         	  637143	       567.2 ns/op	     272 B/op	      12 allocs/op
+BenchmarkNative/Auto-10           	  792318	       639.4 ns/op	     240 B/op	       9 allocs/op
+BenchmarkNative/Auto-10           	  600433	       750.2 ns/op	     240 B/op	       9 allocs/op
+BenchmarkNative/Auto-10           	  506319	       650.9 ns/op	     240 B/op	       9 allocs/op
+BenchmarkNative/Mixed-10          	  682609	       573.5 ns/op	     240 B/op	       9 allocs/op
+BenchmarkNative/Mixed-10          	  637780	       553.5 ns/op	     240 B/op	       9 allocs/op
+BenchmarkNative/Mixed-10          	  821752	       927.1 ns/op	     240 B/op	       9 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/fastflux	4.484s

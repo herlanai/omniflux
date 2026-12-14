@@ -1,5 +1,7 @@
 # 高并发复测与瓶颈分析
 
+[新版 FastFlux、默认 Flux 和 Gin 同机对照](engines.md)使用各自的服务端入口，分别测量普通长连接与 HTTP/1.1 流水线，并加入开启相同追踪规则的 Gin 对照组。
+
 [HTTP 传输层复核](transport.md)包括默认服务端、可选 FastFlux 与 Gin 的六轮 HTTP/1.1 对照，以及固定 384 个在途请求的流水线测试。普通客户端下 FastFlux 的中位吞吐领先 Gin 1.2%–3.5%，未达到 100 倍目标。
 
 [上轮默认追踪复测](trace-performance.md)包含三轮小 JSON GET、长短对话 POST、处理器微基准和服务端调度对照。长对话吞吐较旧版提高 72.5%，小 JSON GET 未稳定超过 Gin。
