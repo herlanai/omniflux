@@ -179,3 +179,38 @@ func TestNativeTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeBodyReuse(t *testing.T) {
+	app := flux.Compile(flux.POST("/echo", func(c flux.Context) flux.Reply {
+		r := c.Request
+		if r.Host != "localhost" || r.Header.Get("Host") != "" {
+			t.Errorf("unexpected Host %q, headers %v", r.Host, r.Header)
+		}
+		if r.ContentLength == 0 && r.Body != http.NoBody {
+			t.Error("expected http.NoBody")
+		}
+		buf := new(strings.Builder)
+		n, err := io.Copy(buf, r.Body)
+		if err != nil || n != r.ContentLength {
+			t.Errorf("read %d of %d bytes: %v", n, r.ContentLength, err)
+		}
+		if err := r.Body.Close(); err != nil {
+			t.Error(err)
+		}
+		return flux.Text(200, buf.String())
+	}))
+	server := fastflux.New(app)
+	var c fasthttp.RequestCtx
+	c.Init(&fasthttp.Request{}, nil, nil)
+	c.Request.SetRequestURI("/echo")
+	c.Request.Header.SetHost("localhost")
+	c.Request.Header.SetMethod("POST")
+	for _, body := range []string{"first", "", "x", strings.Repeat("长", 1024), "end"} {
+		c.Response.Reset()
+		c.Request.SetBodyString(body)
+		server.Handler(&c)
+		if c.Response.StatusCode() != 200 || string(c.Response.Body()) != body {
+			t.Fatalf("response status %d, got %d bytes for %d", c.Response.StatusCode(), len(c.Response.Body()), len(body))
+		}
+	}
+}

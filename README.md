@@ -1,6 +1,6 @@
 # OmniFlux
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md) · [AI agent guide](AGENTS.md)
 
 OmniFlux is a Go framework for HTTP services and Model Context Protocol (MCP) tools. Define a typed operation once, then call it locally, bind it to an HTTP route, or publish it as an MCP tool. All three entry points share validation and business logic.
 

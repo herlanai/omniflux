@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"net/http"
-	"net/url"
 
 	flux "github.com/herlanai/omniflux"
 	"github.com/valyala/fasthttp"
@@ -20,18 +19,16 @@ func mixedServer(handler http.Handler, service *flux.Service) *fasthttp.Server {
 // Only HTTP handlers, misses and special requests pay for the adaptor's
 // goroutine and pipe. Own the request before the first Flush or Hijack:
 // the handler may still be running when the transport releases RequestCtx.
-func (a *adapter) serveHTTP(c *fasthttp.RequestCtx, u *url.URL, target string) {
-	if u == nil {
-		u = &url.URL{Path: target}
-	}
-	r := &http.Request{Header: make(http.Header)}
-	fillRequest(c, r, u, target, bytes.Clone(c.PostBody()))
+func (a *adapter) serveHTTP(c *fasthttp.RequestCtx, target requestTarget) {
+	var owned request
+	owned.Header = make(http.Header)
+	owned.init(c, target, bytes.Clone(c.PostBody()))
 	base := connectionContext(c)
 	fasthttpadaptor.NewFastHTTPHandlerFunc(func(w http.ResponseWriter, borrowed *http.Request) {
 		ctx, cancel := context.WithCancel(base)
 		defer cancel()
+		r := owned.WithContext(ctx)
 		r.Trailer = borrowed.Trailer
-		r = r.WithContext(ctx)
 		defer func() {
 			if r.MultipartForm != nil {
 				_ = r.MultipartForm.RemoveAll()

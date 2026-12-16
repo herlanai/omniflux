@@ -1,6 +1,6 @@
 # OmniFlux
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [AI 项目指南（英文）](AGENTS.md)
 
 OmniFlux 是一个 Go 框架。定义一次带类型的业务操作，就能在进程内调用、绑定到 HTTP 接口或发布为 MCP（Model Context Protocol）工具。三个入口共享校验规则和业务逻辑。
 

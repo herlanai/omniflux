@@ -171,7 +171,8 @@ func traceRequest(w http.ResponseWriter, r *http.Request) *http.Request {
 // copy. The context and ID have independent lifetimes on both paths.
 var nativeRequests = sync.Pool{New: func() any { return new(http.Request) }}
 
-func (hit *target) serve(w http.ResponseWriter, r *http.Request) {
+func (hit *target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	r.Pattern = hit.pattern
 	t := attachTrace(w, r)
 	if t == nil {
 		hit.handler.ServeHTTP(w, r)

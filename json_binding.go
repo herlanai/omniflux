@@ -108,12 +108,18 @@ func writeResult(w http.ResponseWriter, v any, sizeHint int64) {
 	}
 	body, err := omnison.Append(dst, v)
 	if err != nil {
+		// Append can leave a partial encoding beyond the original length.
+		slot.release(dst[:cap(dst)])
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	w.Header()["Content-Type"] = []string{"application/json; charset=utf-8"}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
+	slot.release(body)
+}
+
+func (slot *responseBuffer) release(body []byte) {
 	if cap(body) <= maxScratch {
 		clear(body)
 		// Only publish a new slice header after growth. On the common path

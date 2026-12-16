@@ -319,3 +319,17 @@ func TestTypedNullAndContext(t *testing.T) {
 		}
 	}
 }
+
+// BenchmarkCompile measures startup separately from request dispatch.
+func BenchmarkCompile(b *testing.B) {
+	handler := func(flux.Context) flux.Reply { return flux.Empty(http.StatusNoContent) }
+	var routes []flux.Binding
+	for i := range 100 {
+		path := fmt.Sprintf("/v1/services/%d", i)
+		routes = append(routes, flux.GET(path, handler), flux.GET(path+"/users/{id}", handler))
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		flux.Compile(routes...)
+	}
+}

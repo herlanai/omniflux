@@ -3,16 +3,12 @@
 package fastflux
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"runtime/debug"
-	"strings"
 	"sync"
 	"time"
 
@@ -73,150 +69,81 @@ type adapter struct {
 	pool    sync.Pool
 }
 
-type exchange struct {
-	request   http.Request
-	simpleURL url.URL
-	header    http.Header
-	response  *fasthttp.Response
-	status    int
-}
-
 func (a *adapter) serve(c *fasthttp.RequestCtx) {
 	h := &c.Request.Header
 	if !h.IsHTTP11() || c.Request.IsBodyStream() {
 		reject(c, http.StatusNotImplemented)
 		return
 	}
-	// Preserve the original path for routing. fasthttp's normalized path
-	// would collapse duplicate slashes and dot segments.
-	target := string(c.RequestURI())
-	if !strings.HasPrefix(target, "/") {
+	target, ok := parseTarget(string(c.RequestURI()))
+	if !ok {
 		reject(c, http.StatusBadRequest)
 		return
 	}
-	path := target
-	var u *url.URL
-	if !simplePath(target) {
-		var err error
-		u, err = url.ParseRequestURI(target)
-		if err != nil || strings.Contains(target, "#") {
-			reject(c, http.StatusBadRequest)
+
+	switch {
+	case len(h.PeekTrailerKeys()) != 0 || len(h.Peek("Upgrade")) != 0:
+		if a.adapted == nil {
+			reject(c, http.StatusNotImplemented)
 			return
 		}
-		path = u.Path
-	}
-	special := len(h.PeekTrailerKeys()) != 0 || len(h.Peek("Upgrade")) != 0
-	var handler http.Handler = a.service
-	if a.adapted != nil {
-		if special || a.service == nil {
-			a.serveHTTP(c, u, target)
-			return
-		}
-		handler = a.service.NativeHandler(string(c.Method()), path)
-		if handler == nil {
-			a.serveHTTP(c, u, target)
-			return
-		}
-	} else if special {
-		reject(c, http.StatusNotImplemented)
+	case a.adapted == nil:
+		a.serveNative(c, target, a.service)
 		return
+	case a.service != nil:
+		if handler := a.service.NativeHandler(string(c.Method()), target.path); handler != nil {
+			a.serveNative(c, target, handler)
+			return
+		}
 	}
+	a.serveHTTP(c, target)
+}
+
+// An exchange belongs to one synchronous handler. Keep the reader with
+// the request so buffered POSTs do not allocate a reader and closer per call.
+type exchange struct {
+	in       request
+	header   http.Header
+	response *fasthttp.Response
+	status   int
+}
+
+func (a *adapter) serveNative(c *fasthttp.RequestCtx, target requestTarget, handler http.Handler) {
 	x, _ := a.pool.Get().(*exchange)
 	if x == nil {
 		x = &exchange{header: make(http.Header)}
-		x.request.Header = make(http.Header)
+		x.in.Header = make(http.Header)
 	}
 	x.response = &c.Response
+	defer a.release(c, x)
+
 	ctx, cancel := context.WithCancel(connectionContext(c))
-	defer func() {
-		cancel()
-		if v := recover(); v != nil {
-			id := x.header.Get(flux.TraceHeader)
-			c.Error("internal server error", http.StatusInternalServerError)
-			if id != "" {
-				c.Response.Header.Set(flux.TraceHeader, id)
-			}
-			slog.Error("fastflux handler panic", "trace_id", id, "route", x.request.Pattern, "stack", string(debug.Stack()))
-		}
-		x.simpleURL = url.URL{}
-		clear(x.header)
-		clear(x.request.Header)
-		x.request = http.Request{Header: x.request.Header}
-		x.status, x.response = 0, nil
-		a.pool.Put(x)
-	}()
-
-	if u == nil {
-		x.simpleURL.Path = path
-		u = &x.simpleURL
-	}
-	fillRequest(c, &x.request, u, target, c.PostBody())
-	x.request = *x.request.WithContext(ctx)
-	handler.ServeHTTP(x, &x.request)
+	defer cancel()
+	x.in.init(c, target, c.PostBody())
+	x.in.Request = *x.in.WithContext(ctx)
+	handler.ServeHTTP(x, &x.in.Request)
 }
 
-// A slash and RFC 3986 unreserved bytes require only URL.Path. Leave
-// escaping, queries and validation of every other target to net/url.
-func simplePath(path string) bool {
-	for i := 0; i < len(path); i++ {
-		b := path[i]
-		if b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' {
-			continue
+func (a *adapter) release(c *fasthttp.RequestCtx, x *exchange) {
+	if v := recover(); v != nil {
+		id := x.header.Get(flux.TraceHeader)
+		c.Error("internal server error", http.StatusInternalServerError)
+		if id != "" {
+			c.Response.Header.Set(flux.TraceHeader, id)
 		}
-		switch b {
-		case '/', '.', '_', '-', '~':
-		default:
-			return false
-		}
+		slog.Error("fastflux handler panic",
+			"trace_id", id, "route", x.in.Pattern, "stack", string(debug.Stack()),
+		)
 	}
-	return true
-}
 
-func connectionContext(c *fasthttp.RequestCtx) context.Context {
-	if conn, ok := c.Conn().(*managedConn); ok {
-		return conn.ctx
-	}
-	return context.Background()
-}
-
-func fillRequest(c *fasthttp.RequestCtx, r *http.Request, u *url.URL, target string, body []byte) {
-	h := &c.Request.Header
-	// The parser owns its input bytes. Copy metadata that may outlive this
-	// call, including incoming trace IDs and substrings returned by Path.
-	switch string(c.Method()) {
-	case http.MethodGet:
-		r.Method = http.MethodGet
-	case http.MethodPost:
-		r.Method = http.MethodPost
-	default:
-		r.Method = string(c.Method())
-	}
-	r.URL, r.RequestURI = u, target
-	r.Proto, r.ProtoMajor, r.ProtoMinor = "HTTP/1.1", 1, 1
-	r.Host = string(h.Host())
-	if conn, ok := c.Conn().(*managedConn); ok {
-		r.RemoteAddr = conn.remote
-	} else {
-		r.RemoteAddr = c.RemoteAddr().String()
-	}
-	r.TLS, r.Close = c.TLSConnectionState(), h.ConnectionClose()
-	for k, v := range h.All() {
-		switch key := http.CanonicalHeaderKey(string(k)); key {
-		case "Host", "Trailer":
-			continue
-		case "Transfer-Encoding":
-			r.TransferEncoding = append(r.TransferEncoding, string(v))
-		default:
-			r.Header[key] = append(r.Header[key], string(v))
-		}
-	}
-	r.ContentLength, r.Body = int64(len(body)), http.NoBody
-	if len(body) > 0 {
-		r.Body = io.NopCloser(bytes.NewReader(body))
-	}
-	if len(r.TransferEncoding) > 0 {
-		r.ContentLength = -1
-	}
+	// Reuse only the two maps. Drop all references to the parser, body and
+	// request context, including those held by the embedded URL and reader.
+	headers := x.in.Header
+	clear(headers)
+	clear(x.header)
+	*x = exchange{header: x.header}
+	x.in.Header = headers
+	a.pool.Put(x)
 }
 
 func (x *exchange) Header() http.Header { return x.header }

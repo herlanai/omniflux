@@ -43,3 +43,26 @@ func BenchmarkNative(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkNativePost includes decoding, path lookup and response encoding.
+func BenchmarkNativePost(b *testing.B) {
+	echo := flux.DefineContext("echo", "Echo text", func(c flux.Context, in string) (string, error) {
+		return c.Path("id") + ":" + in, nil
+	})
+	server := New(flux.Compile(flux.AcceptJSON("/items/{id}", echo)))
+	var c fasthttp.RequestCtx
+	c.Init(&fasthttp.Request{}, nil, nil)
+	c.Request.Header.SetMethod(http.MethodPost)
+	c.Request.Header.SetHost("localhost")
+	c.Request.Header.SetContentType("application/json")
+	c.Request.SetRequestURI("/items/42")
+	c.Request.SetBodyString(`"hello"`)
+	b.ReportAllocs()
+	for b.Loop() {
+		c.Response.Reset()
+		server.Handler(&c)
+	}
+	if c.Response.StatusCode() != http.StatusOK || string(c.Response.Body()) != `"42:hello"` {
+		b.Fatal(c.Response.String())
+	}
+}

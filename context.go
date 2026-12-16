@@ -2,9 +2,7 @@ package omniflux
 
 import (
 	"context"
-	"go/token"
 	"net/http"
-	"strings"
 	"sync"
 )
 
@@ -197,13 +195,13 @@ func (c Context) Pattern() string {
 
 // Path returns a named segment or the suffix matched by {name...}.
 // A suffix excludes the separator slash. Unknown names return an empty string.
-func (in Context) Path(name string) string {
-	if in.fields == nil || in.Request == nil {
+func (c Context) Path(name string) string {
+	if c.fields == nil || c.Request == nil {
 		return ""
 	}
-	for _, f := range *in.fields {
+	for _, f := range *c.fields {
 		if f.name == name {
-			return f.read(in.Request.URL.Path)
+			return f.read(c.Request.URL.Path)
 		}
 	}
 	return ""
@@ -211,76 +209,15 @@ func (in Context) Path(name string) string {
 
 // Query returns the first value for a query key. For repeated lookups,
 // parse Request.URL.Query once and reuse the result.
-func (in Context) Query(key string) string {
-	if in.Request == nil {
+func (c Context) Query(key string) string {
+	if c.Request == nil {
 		return ""
 	}
-	return in.Request.URL.Query().Get(key)
+	return c.Request.URL.Query().Get(key)
 }
 
 // Decode reads exactly one JSON value, rejecting unknown struct fields.
 // Apply MaxBody to bound input before decoding.
-func (in Context) Decode(dst any) error {
-	return decodeJSON(in.Request, dst, false)
-}
-
-// The first capture starts at a fixed byte offset. Other captures skip
-// complete segments relative to that offset, regardless of their lengths.
-type field struct {
-	name         string
-	offset, skip int
-	last, rest   bool
-}
-
-func parseFields(path string) []field {
-	var fields []field
-	offset, skip := 1, 0
-	parts := strings.Split(path[1:], "/")
-	for i, part := range parts {
-		if strings.ContainsAny(part, "{}") {
-			name, ok := strings.CutPrefix(part, "{")
-			inner, end := strings.CutSuffix(name, "}")
-			name, rest := strings.CutSuffix(inner, "...")
-			last := i == len(parts)-1
-			if !ok || !end || !token.IsIdentifier(name) || rest && !last {
-				panic("omniflux: invalid path field in " + path)
-			}
-			for _, f := range fields {
-				if f.name == name {
-					panic("omniflux: duplicate field " + name)
-				}
-			}
-			fields = append(fields, field{name: name, offset: offset, skip: skip, last: last, rest: rest})
-		} else if strings.HasPrefix(part, ":") || strings.HasPrefix(part, "*") {
-			panic("omniflux: use {name} or {name...} in " + path)
-		}
-		if len(fields) == 0 {
-			offset += len(part) + 1
-		} else {
-			skip++
-		}
-	}
-	return fields
-}
-
-func (f field) read(path string) string {
-	if f.offset > len(path) {
-		return ""
-	}
-	value := path[f.offset:]
-	if f.last && !f.rest && f.skip > 0 {
-		return value[strings.LastIndexByte(value, '/')+1:]
-	}
-	for range f.skip {
-		_, tail, ok := strings.Cut(value, "/")
-		if !ok {
-			return ""
-		}
-		value = tail
-	}
-	if f.last {
-		return value
-	}
-	segment, _, _ := strings.Cut(value, "/")
-	return segment
+func (c Context) Decode(dst any) error {
+	return decodeJSON(c.Request, dst, false)
 }

@@ -1,6 +1,7 @@
 package omniflux
 
 import (
+	"go/token"
 	"net/http"
 	"strings"
 )
@@ -79,10 +80,12 @@ func (b *branch) literalChild(part string) *branch {
 		b.literals = map[string]*branch{b.literal: b.single}
 		b.single = nil
 	}
-	if b.literals[part] == nil {
-		b.literals[part] = &branch{}
+	child := b.literals[part]
+	if child == nil {
+		child = &branch{}
+		b.literals[part] = child
 	}
-	return b.literals[part]
+	return child
 }
 
 func insert(table map[string]*target, key string, t *target) {
@@ -108,6 +111,9 @@ func conflict(old, t *target) {
 func sizeBit(length int) uint64 { return 1 << uint(length&63) }
 
 func (i *index) find(path string) *target {
+	if i == nil { // No bindings for this method.
+		return nil
+	}
 	if i.exactSizes&sizeBit(len(path)) != 0 {
 		if t := i.exact[path]; t != nil {
 			return t
@@ -175,4 +181,65 @@ func (b *branch) find(path string) *target {
 		b, path = b.variable, tail
 	}
 	return b.end
+}
+
+// The first capture starts at a fixed byte offset. Other captures skip
+// complete segments relative to that offset, regardless of their lengths.
+type field struct {
+	name         string
+	offset, skip int
+	last, rest   bool
+}
+
+func parseFields(path string) []field {
+	var fields []field
+	offset, skip := 1, 0
+	for remaining := path[1:]; remaining != ""; {
+		part, tail, more := strings.Cut(remaining, "/")
+		remaining = tail
+		if strings.ContainsAny(part, "{}") {
+			inner, open := strings.CutPrefix(part, "{")
+			inner, closeBrace := strings.CutSuffix(inner, "}")
+			name, rest := strings.CutSuffix(inner, "...")
+			if !open || !closeBrace || !token.IsIdentifier(name) || (rest && more) {
+				panic("omniflux: invalid path field in " + path)
+			}
+			for _, f := range fields {
+				if f.name == name {
+					panic("omniflux: duplicate field " + name)
+				}
+			}
+			fields = append(fields, field{name: name, offset: offset, skip: skip, last: !more, rest: rest})
+		} else if strings.HasPrefix(part, ":") || strings.HasPrefix(part, "*") {
+			panic("omniflux: use {name} or {name...} in " + path)
+		}
+		if len(fields) == 0 {
+			offset += len(part) + 1
+		} else {
+			skip++
+		}
+	}
+	return fields
+}
+
+func (f field) read(path string) string {
+	if f.offset > len(path) {
+		return ""
+	}
+	value := path[f.offset:]
+	if f.last && !f.rest && f.skip > 0 {
+		return value[strings.LastIndexByte(value, '/')+1:]
+	}
+	for range f.skip {
+		_, tail, ok := strings.Cut(value, "/")
+		if !ok {
+			return ""
+		}
+		value = tail
+	}
+	if f.last {
+		return value
+	}
+	segment, _, _ := strings.Cut(value, "/")
+	return segment
 }

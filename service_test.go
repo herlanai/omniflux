@@ -303,3 +303,46 @@ func ExampleCompile() {
 	fmt.Println(string(data))
 	// Output: {"hello":"Ada"}
 }
+
+func TestNativeHandlerMatchesService(t *testing.T) {
+	show := func(c flux.Context) flux.Reply {
+		return flux.Text(200, c.Pattern()+"="+c.Path("id"))
+	}
+	app := flux.Compile(
+		flux.GET("/items/{id}", show),
+		flux.HTTP("GET /items/me", http.NotFoundHandler()),
+		flux.POST("/items/{id}", show).Through(flux.MaxBody(16)),
+		flux.Route("PURGE /items/{id}/", show),
+	).WithFallback(http.NotFoundHandler())
+
+	for _, tc := range []struct {
+		method, path, want string
+	}{
+		{"GET", "/items/42", "GET /items/{id}=42"},
+		{"PURGE", "/items/42/", "PURGE /items/{id}/=42"},
+		{"GET", "/items/me", ""}, // Literal HTTP handler wins over the native capture.
+		{"POST", "/items/42", ""},
+		{"DELETE", "/items/42", ""},
+		{"GET", "/unknown", ""},
+		{"PURGE", "/items/42", ""},
+	} {
+		t.Run(tc.method+tc.path, func(t *testing.T) {
+			h := app.NativeHandler(tc.method, tc.path)
+			if tc.want == "" {
+				if h != nil {
+					t.Fatal("expected HTTP dispatch")
+				}
+				return
+			}
+			if h == nil {
+				t.Fatal("missing native handler")
+			}
+			for _, handler := range []http.Handler{h, app} {
+				w := request(handler, tc.method, tc.path)
+				if w.Body.String() != tc.want || w.Header().Get(flux.TraceHeader) == "" {
+					t.Fatalf("body %q, headers %v", w.Body, w.Header())
+				}
+			}
+		})
+	}
+}

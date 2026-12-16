@@ -106,13 +106,18 @@ func bind(method, path string, endpoint Endpoint, build func(string, []field) ht
 	return Binding{install: func(s *Service, prefix string, layers []step) {
 		full := prefix + path
 		fields := parseFields(full)
-		h := compileHandler(full, fields, layers, endpoint, build)
-		if s.methods[method] == nil {
-			s.methods[method] = &index{}
+		hit := &target{
+			pattern: method + " " + full,
+			handler: compileHandler(full, fields, layers, endpoint, build),
+			native:  endpoint != nil && !slices.ContainsFunc(layers, func(l step) bool { return l.http != nil }),
 		}
-		native := endpoint != nil && !slices.ContainsFunc(layers, func(l step) bool { return l.http != nil })
-		s.hasHTTP = s.hasHTTP || !native
-		s.methods[method].add(full, &target{pattern: method + " " + full, handler: h, native: native}, fields)
+		routes := s.methods[method]
+		if routes == nil {
+			routes = &index{}
+			s.methods[method] = routes
+		}
+		routes.add(full, hit, fields)
+		s.hasHTTP = s.hasHTTP || !hit.native
 	}}
 }
 
@@ -124,13 +129,17 @@ func Scope(prefix string, children ...Binding) Binding {
 	}
 	children = slices.Clone(children)
 	return Binding{install: func(s *Service, parent string, layers []step) {
-		for _, b := range children {
-			if b.install == nil {
-				panic("omniflux: empty binding")
-			}
-			b.install(s, parent+prefix, layers)
-		}
+		s.install(children, parent+prefix, layers)
 	}}
+}
+
+func (s *Service) install(bindings []Binding, prefix string, layers []step) {
+	for _, b := range bindings {
+		if b.install == nil {
+			panic("omniflux: empty binding")
+		}
+		b.install(s, prefix, layers)
+	}
 }
 
 // Through wraps a binding with native Middleware and standard HTTP Layer
@@ -180,7 +189,7 @@ type Service struct {
 // bindings panic at composition time, before the first request arrives.
 func Compile(bindings ...Binding) *Service {
 	s := &Service{methods: make(map[string]*index)}
-	Scope("", bindings...).install(s, "", nil)
+	s.install(bindings, "", nil)
 	s.get, s.post = s.methods[http.MethodGet], s.methods[http.MethodPost]
 	return s
 }
@@ -203,37 +212,30 @@ func (s *Service) NativeOnly() bool {
 // layers, HTTP handlers and misses. Transports must supply the decoded URL.Path
 // and invoke the result only for the same method and path.
 func (s *Service) NativeHandler(method, path string) http.Handler {
-	if routes := s.methods[method]; routes != nil {
-		if hit := routes.find(path); hit != nil && hit.native {
-			return hit
-		}
+	if hit := s.routesFor(method).find(path); hit != nil && hit.native {
+		return hit
 	}
 	return nil
 }
 
-func (hit *target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	r.Pattern = hit.pattern
-	hit.serve(w, r)
-}
-
 // ServeHTTP matches the decoded URL.Path without redirects or path cleaning.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var routes *index
-	switch r.Method {
-	case http.MethodGet:
-		routes = s.get
-	case http.MethodPost:
-		routes = s.post
-	default:
-		routes = s.methods[r.Method]
-	}
-	if routes != nil {
-		if hit := routes.find(r.URL.Path); hit != nil {
-			hit.ServeHTTP(w, r)
-			return
-		}
+	if hit := s.routesFor(r.Method).find(r.URL.Path); hit != nil {
+		hit.ServeHTTP(w, r)
+		return
 	}
 	s.miss(w, traceRequest(w, r))
+}
+
+func (s *Service) routesFor(method string) *index {
+	switch method {
+	case http.MethodGet:
+		return s.get
+	case http.MethodPost:
+		return s.post
+	default:
+		return s.methods[method]
+	}
 }
 
 func (s *Service) miss(w http.ResponseWriter, r *http.Request) {
