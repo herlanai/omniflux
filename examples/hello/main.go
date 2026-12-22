@@ -51,7 +51,10 @@ func main() {
 	slog.SetDefault(logger.Slog())
 	hello := flux.DefineContext("greet", "Greet someone by name", greet).CheckContext(validate)
 	tools := mcpflux.New("omniflux-hello", "0.1.0")
-	mcpflux.Publish(tools, hello)
+	mcpflux.PublishWith(tools, hello, mcpflux.ToolOptions[output]{
+		Title:       "Greet someone",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	})
 	if *stdio {
 		if err := tools.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 			log.Fatal(err)

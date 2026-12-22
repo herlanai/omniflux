@@ -33,6 +33,9 @@ func TestHTTPWorker(t *testing.T) {
 			h = r.h
 		}
 	}
+	if name == "Chi" || name == "HttpRouter" {
+		h = peerRouter(name)
+	}
 	if name == "Reply" {
 		h = makeRouters(false)[0].h
 	}
@@ -262,6 +265,10 @@ func withWorker(t *testing.T, round int, name string, procs int, run func(string
 	worker := name
 	if name == "FastFlux" && os.Getenv("OMNIFLUX_FAST_BASELINE") != "" {
 		bin = os.Getenv("OMNIFLUX_FAST_BASELINE")
+	}
+	if name == "PreviousAuto" {
+		bin = os.Getenv("OMNIFLUX_BASELINE")
+		worker = "Auto"
 	}
 	if name == "Baseline" {
 		bin = os.Getenv("OMNIFLUX_BASELINE")

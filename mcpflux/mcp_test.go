@@ -24,7 +24,7 @@ type result struct {
 	Name    string `json:"name"`
 }
 
-func app(replica string, stateful bool) http.Handler {
+func app(replica string, stateful, jsonResponse bool) http.Handler {
 	s := mcpflux.New("test", "1.0.0")
 	echo := flux.Define("echo", "Echo a name", func(ctx context.Context, a args) (result, error) {
 		c := flux.FromContext(ctx)
@@ -60,6 +60,7 @@ func app(replica string, stateful bool) http.Handler {
 	mcpflux.Publish(s, echo)
 	stream := mcpflux.Streamable("/mcp", s, mcpflux.Options{
 		Stateful:       stateful,
+		JSONResponse:   jsonResponse,
 		AllowedOrigins: []string{"https://trusted.example"},
 		MaxBodyBytes:   4096,
 	})
@@ -70,7 +71,7 @@ func app(replica string, stateful bool) http.Handler {
 }
 
 func TestHTTPBinding(t *testing.T) {
-	h := app("one", false)
+	h := app("one", false, false)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/only", strings.NewReader(`{"name":"A"}`)))
 	if w.Code != 200 || w.Body.String() != `{"name":"A"}` {
@@ -95,7 +96,7 @@ func TestHTTPBinding(t *testing.T) {
 }
 
 func TestOrigin(t *testing.T) {
-	h := app("one", false)
+	h := app("one", false, false)
 	for _, method := range []string{"POST", "GET", "DELETE"} {
 		for _, origins := range [][]string{{"null"}, {"https://trusted.example.evil"}, {"https://trusted.example", "https://other.example"}, {""}, {"https://trusted.example"}} {
 			r := httptest.NewRequest(method, "/mcp", nil)
@@ -110,10 +111,11 @@ func TestOrigin(t *testing.T) {
 }
 
 func TestAgent(t *testing.T) {
-	for _, mode := range []string{"stateless", "stateful"} {
+	for _, mode := range []string{"stateless", "stateful", "stateless-json", "stateful-json"} {
 		t.Run(mode, func(t *testing.T) {
-			stateful := mode == "stateful"
-			first, second := app("one", stateful), app("two", stateful)
+			stateful := strings.HasPrefix(mode, "stateful")
+			jsonResponse := strings.HasSuffix(mode, "-json")
+			first, second := app("one", stateful, jsonResponse), app("two", stateful, jsonResponse)
 			var moved atomic.Bool
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				r.Header.Set("X-Request-ID", "agent-request")
@@ -162,6 +164,10 @@ func TestAgent(t *testing.T) {
 			if json.Unmarshal(data, &got) != nil || got != (result{want, "Ada"}) {
 				t.Fatalf("unexpected output %s", data)
 			}
+			var fallback result
+			if len(res.Content) != 1 || json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &fallback) != nil || fallback != got {
+				t.Fatalf("missing JSON text fallback %v", res.Content)
+			}
 		})
 	}
 }
@@ -201,5 +207,98 @@ func TestTracePerMCPRequest(t *testing.T) {
 			t.Fatalf("trace %q: %s", id, data)
 		}
 		seen[got.Name] = true
+	}
+}
+
+func TestPublishWith(t *testing.T) {
+	// A standalone SDK server does not install mcpflux.New's middleware.
+	s := mcp.NewServer(&mcp.Implementation{Name: "tools", Version: "1"}, nil)
+	var summaries atomic.Int32
+	op := flux.DefineContext("lookup", "Find a record", func(c flux.Context, a args) (result, error) {
+		if c.Transport() != flux.MCP || c.TraceID() == "" || c.Operation() != "lookup" {
+			return result{}, errors.New("missing metadata")
+		}
+		if a.Name == "fail" {
+			return result{"private", "private"}, errors.New("private")
+		}
+		return result{"one", a.Name}, nil
+	})
+	open := false
+	hints := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &open}
+	mcpflux.PublishWith(s, op, mcpflux.ToolOptions[result]{
+		Title: "Find a record", Annotations: hints,
+		Text: func(out result) string {
+			summaries.Add(1)
+			if out.Name == "fallback" {
+				return ""
+			}
+			return "Found " + out.Name
+		},
+	})
+	open = true
+	hints.ReadOnlyHint = false
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ct, st := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	agent := mcp.NewClient(&mcp.Implementation{Name: "client", Version: "1"}, nil)
+	session, err := agent.Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	list, err := session.ListTools(ctx, nil)
+	if err != nil || len(list.Tools) != 1 {
+		t.Fatal(list, err)
+	}
+	tool := list.Tools[0]
+	a := tool.Annotations
+	if tool.Title != "Find a record" || tool.InputSchema == nil || tool.OutputSchema == nil || a == nil || !a.ReadOnlyHint || a.OpenWorldHint == nil || *a.OpenWorldHint {
+		t.Fatalf("discovery %+v hints %+v", tool, a)
+	}
+	call := func(name string) *mcp.CallToolResult {
+		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "lookup", Arguments: args{name}})
+		if err != nil || len(res.Content) != 1 {
+			t.Fatal(res, err)
+		}
+		return res
+	}
+	res := call("Ada")
+	if res.IsError || res.Content[0].(*mcp.TextContent).Text != "Found Ada" {
+		t.Fatal(res)
+	}
+	obj, ok := res.StructuredContent.(map[string]any)
+	if !ok || obj["replica"] != "one" || obj["name"] != "Ada" {
+		t.Fatal(obj)
+	}
+	res = call("fallback")
+	var got result
+	if json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &got) != nil || got != (result{"one", "fallback"}) {
+		t.Fatal(res)
+	}
+	res = call("fail")
+	data, _ := json.Marshal(res)
+	if !res.IsError || strings.Contains(string(data), "private") || summaries.Load() != 2 {
+		t.Fatal(string(data))
+	}
+}
+
+func TestStreamableResponseType(t *testing.T) {
+	for single, want := range map[bool]string{false: "text/event-stream", true: "application/json"} {
+		s := mcpflux.New("response", "1")
+		h := flux.Compile(mcpflux.Streamable("/mcp", s, mcpflux.Options{JSONResponse: single}))
+		body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`
+		req := httptest.NewRequest("POST", "/mcp", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), want) {
+			t.Fatalf("JSONResponse=%v got %d %v %s", single, w.Code, w.Header(), w.Body)
+		}
 	}
 }

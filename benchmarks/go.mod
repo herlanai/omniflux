@@ -6,10 +6,12 @@ toolchain go1.27.5
 
 require (
 	github.com/gin-gonic/gin v1.12.0
+	github.com/go-chi/chi/v5 v5.2.3
 	github.com/herlanai/omniflux v0.0.0
 	github.com/herlanai/omniflux/fastflux v0.0.0
 	github.com/herlanai/omnilog v0.0.1
 	github.com/herlanai/omnison v0.1.4
+	github.com/julienschmidt/httprouter v1.3.0
 )
 
 require (

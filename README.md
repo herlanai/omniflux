@@ -103,7 +103,29 @@ func greet(_ flux.Context, in input) (output, error) {
 }
 ```
 
-Call `hello.Call(ctx, input{Name: "Ada"})` locally without starting a server. `CheckContext` returns a new operation and leaves the original unchanged. The HTTP and MCP bindings are independent. Only operations you explicitly publish with `mcpflux.Publish` appear in that server's tool list.
+Call `hello.Call(ctx, input{Name: "Ada"})` locally without starting a server. `CheckContext` returns a new operation and leaves the original unchanged. The HTTP and MCP bindings are independent. Only operations you explicitly publish with `mcpflux.Publish` or `mcpflux.PublishWith` appear in that server's tool list.
+
+### Tool discovery and results for agents
+
+Keep `Publish` for general-purpose clients. It provides the structured result and a full JSON text fallback. For clients that read `structuredContent`, the following can replace the tool registration and binding above. Import `mcp` from `github.com/modelcontextprotocol/go-sdk/mcp`.
+
+```go
+tools := mcpflux.New("greetings", "1.0.0")
+mcpflux.PublishWith(tools, hello, mcpflux.ToolOptions[output]{
+    Title:       "Greet someone",
+    Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+    Text:        func(out output) string { return out.Message },
+})
+agent := mcpflux.Streamable("/mcp", tools, mcpflux.Options{
+    JSONResponse: true,
+    MaxBodyBytes: 1 << 20,
+})
+app := flux.Compile(agent)
+```
+
+`Title` and `Annotations` help clients discover tools. Enforce authorization separately. `Text` runs on successful results. The SDK still validates and returns the complete object. A search tool can summarize the match count to avoid sending a second copy of the documents. Text-only clients will see just the summary. Omit the callback or return an empty string to keep the [MCP-recommended JSON fallback](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content).
+
+`JSONResponse` independently selects a single JSON response for ordinary RPCs. Keep the default SSE transport for progress updates on the request. Use named fields in `mcpflux.Options` when upgrading. See the [agent client](examples/agent/main.go) and [measurements](benchmarks/agent-api.md).
 
 ## Request context
 
@@ -257,6 +279,8 @@ Both `fluxlog.Access` and `flux.AccessLog` include `trace_id`. Calling `ctx.Logg
 Access logs include the duration, status code, response body size in bytes, and matched route template. They omit query strings, request bodies, and path parameter values by default. See [buffered logging and custom observers (Chinese)](docs/architecture.md#访问日志).
 
 ## Performance and limitations
+
+The [six-round comparison with Gin, chi and HttpRouter](benchmarks/agent-api.md) covers HTTP, pipelining, 128 KiB inputs and the official MCP client. At 384 ordinary HTTP clients, FastFlux Auto and Gin had similar throughput. For the 64-document tool result, opting into JSON and a summary reduced the response body from 32,411 to 16,237 bytes.
 
 The [FastFlux, Flux, and Gin comparison (Chinese)](benchmarks/engines.md) measured a small, dynamically encoded JSON response from `GET /json/{id}` among 202 routes. The table shows median requests per second across four runs on an Apple M5 with Go 1.27.5 and HTTP/1.1 loopback connections. All 30,618,523 responses passed validation.
 

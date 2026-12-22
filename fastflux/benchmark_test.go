@@ -2,8 +2,10 @@ package fastflux
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 
 	flux "github.com/herlanai/omniflux"
@@ -64,5 +66,39 @@ func BenchmarkNativePost(b *testing.B) {
 	}
 	if c.Response.StatusCode() != http.StatusOK || string(c.Response.Body()) != `"42:hello"` {
 		b.Fatal(c.Response.String())
+	}
+}
+
+// BenchmarkAgentInput isolates a large, already-buffered agent input. The
+// endpoint returns a small result so echo encoding cannot hide decode costs.
+func BenchmarkAgentInput(b *testing.B) {
+	type prompt struct {
+		Text string `json:"text"`
+	}
+	type result struct {
+		Size int `json:"size"`
+	}
+	op := flux.DefineContext("size", "Count input bytes", func(c flux.Context, p prompt) (result, error) {
+		return result{len(p.Text)}, nil
+	})
+	s := New(flux.Compile(flux.AcceptJSON("/size", op)))
+	for _, n := range []int{4096, 131072} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			var c fasthttp.RequestCtx
+			c.Init(&fasthttp.Request{}, nil, nil)
+			c.Request.Header.SetMethod("POST")
+			c.Request.Header.SetHost("localhost")
+			c.Request.SetRequestURI("/size")
+			c.Request.SetBodyString(`{"text":"` + strings.Repeat("a", n) + `"}`)
+			want := fmt.Sprintf(`{"size":%d}`, n)
+			b.ReportAllocs()
+			for b.Loop() {
+				c.Response.Reset()
+				s.Handler(&c)
+				if c.Response.StatusCode() != 200 || string(c.Response.Body()) != want {
+					b.Fatal(c.Response.String())
+				}
+			}
+		})
 	}
 }

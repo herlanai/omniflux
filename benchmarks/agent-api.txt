@@ -1,0 +1,376 @@
+Apple M2 Max, darwin/arm64, go1.27.5. PreviousAuto = d329b48. HTTP/1.1 loopback, GOMAXPROCS=12.
+=== RUN   TestPeers
+round,clients,framework,requests,failed,req_per_sec,p50_ms,p99_ms
+1,384,Auto,168263,0,84033,4.529,10.195
+1,384,Flux,167534,0,83665,4.446,11.740
+1,384,Gin,168836,0,84312,4.452,10.783
+1,384,HttpRouter,167544,0,83662,4.463,12.245
+1,384,Chi,167713,0,83744,4.455,11.743
+1,384,PreviousAuto,166696,0,83214,4.549,10.914
+2,384,Flux,167119,0,83430,4.439,11.621
+2,384,Gin,161283,0,80506,4.374,16.528
+2,384,HttpRouter,162446,0,81093,4.401,15.110
+2,384,Chi,163306,0,81537,4.300,14.994
+2,384,PreviousAuto,165931,0,82823,4.513,11.973
+2,384,Auto,161637,0,80676,4.482,18.028
+3,384,Gin,164717,0,82241,4.503,13.473
+3,384,HttpRouter,164463,0,82096,4.468,13.036
+3,384,Chi,161711,0,80786,4.427,15.641
+3,384,PreviousAuto,165248,0,82503,4.555,12.129
+3,384,Auto,165923,0,82833,4.559,11.293
+3,384,Flux,158986,0,79351,4.423,17.459
+4,384,HttpRouter,146468,0,73123,3.833,28.632
+4,384,Chi,148476,0,73011,3.889,27.382
+4,384,PreviousAuto,120543,0,60214,3.334,67.314
+4,384,Auto,142377,0,71090,4.109,26.039
+4,384,Flux,152299,0,75847,4.002,22.050
+4,384,Gin,182415,0,91076,4.016,14.217
+5,384,Chi,183909,0,91790,4.079,9.645
+5,384,PreviousAuto,179707,0,89729,4.104,10.948
+5,384,Auto,173678,0,86653,4.322,10.749
+5,384,Flux,170818,0,85286,4.250,12.521
+5,384,Gin,169470,0,84602,4.317,12.822
+5,384,HttpRouter,167448,0,83658,4.276,14.119
+6,384,PreviousAuto,181230,0,90486,3.989,12.761
+6,384,Auto,188126,0,93997,3.937,11.829
+6,384,Flux,180052,0,89860,4.072,11.403
+6,384,Gin,156578,0,78183,4.321,18.742
+6,384,HttpRouter,151629,0,75702,4.193,21.318
+6,384,Chi,156117,0,77945,4.388,16.885
+--- PASS: TestPeers (75.12s)
+PASS
+=== RUN   TestPeers
+round,connections,depth,framework,requests,failed_batches,req_per_sec,batch_p50_ms,batch_p99_ms
+1,6,64,Auto,3071680,0,1535683,0.221,0.686
+1,6,64,Flux,472256,0,235903,1.566,2.515
+1,6,64,Gin,388352,0,194114,1.618,9.226
+1,6,64,HttpRouter,477056,0,238418,1.469,4.291
+1,6,64,Chi,464384,0,231967,1.600,2.822
+1,6,64,PreviousAuto,2954304,0,1477052,0.226,0.734
+2,6,64,Flux,479936,0,239915,1.545,2.474
+2,6,64,Gin,484352,0,241991,1.533,2.400
+2,6,64,HttpRouter,490432,0,245055,1.519,2.318
+2,6,64,Chi,451200,0,225545,1.702,2.529
+2,6,64,PreviousAuto,3029056,0,1514374,0.222,0.723
+2,6,64,Auto,3156672,0,1578177,0.216,0.665
+3,6,64,Gin,487168,0,243492,1.524,2.388
+3,6,64,HttpRouter,492544,0,246144,1.509,2.356
+3,6,64,Chi,454784,0,227250,1.692,2.450
+3,6,64,PreviousAuto,3016320,0,1507793,0.223,0.739
+3,6,64,Auto,3149952,0,1574892,0.217,0.684
+3,6,64,Flux,457472,0,228588,1.574,3.399
+4,6,64,HttpRouter,489088,0,244448,1.518,2.350
+4,6,64,Chi,455104,0,227488,1.683,2.496
+4,6,64,PreviousAuto,2906240,0,1452987,0.229,0.763
+4,6,64,Auto,2581312,0,1290532,0.233,1.070
+4,6,64,Flux,476160,0,237956,1.559,2.422
+4,6,64,Gin,472640,0,236191,1.567,2.567
+5,6,64,Chi,443648,0,221678,1.717,2.680
+5,6,64,PreviousAuto,2912000,0,1455797,0.229,0.756
+5,6,64,Auto,3011648,0,1505725,0.224,0.717
+5,6,64,Flux,471040,0,235382,1.568,2.566
+5,6,64,Gin,465472,0,232614,1.576,2.742
+5,6,64,HttpRouter,439488,0,219657,1.580,5.586
+6,6,64,PreviousAuto,2887488,0,1443634,0.227,0.776
+6,6,64,Auto,3036800,0,1518274,0.223,0.719
+6,6,64,Flux,475136,0,237382,1.560,2.481
+6,6,64,Gin,486912,0,243254,1.524,2.356
+6,6,64,HttpRouter,484928,0,242327,1.531,2.413
+6,6,64,Chi,451520,0,225573,1.688,2.564
+--- PASS: TestPeers (72.63s)
+PASS
+
+FastFlux alternating, 1s, before, -cpu=1, 6 runs in time order
+BenchmarkNative/Auto 1000000 1041 ns/op 240 B/op 8 allocs/op
+BenchmarkAgentInput/131072 41310 26095 ns/op 131388 B/op 12 allocs/op
+BenchmarkNative/Auto 1361086 888.2 ns/op 240 B/op 8 allocs/op
+BenchmarkAgentInput/131072 49807 24187 ns/op 131385 B/op 12 allocs/op
+BenchmarkNative/Auto 1410933 851.2 ns/op 240 B/op 8 allocs/op
+BenchmarkAgentInput/131072 49822 24592 ns/op 131385 B/op 12 allocs/op
+BenchmarkNative/Auto 1380976 869.9 ns/op 240 B/op 8 allocs/op
+BenchmarkAgentInput/131072 42163 29586 ns/op 131387 B/op 12 allocs/op
+BenchmarkNative/Auto 1311052 906.5 ns/op 240 B/op 8 allocs/op
+BenchmarkAgentInput/131072 39313 28532 ns/op 131388 B/op 12 allocs/op
+BenchmarkNative/Auto 1416145 851.2 ns/op 240 B/op 8 allocs/op
+BenchmarkAgentInput/131072 49245 24091 ns/op 131385 B/op 12 allocs/op
+
+FastFlux alternating, 1s, after, -cpu=1, 6 runs in time order
+BenchmarkNative/Auto 1575252 762.0 ns/op 224 B/op 7 allocs/op
+BenchmarkAgentInput/131072 66007 18370 ns/op 131339 B/op 11 allocs/op
+BenchmarkNative/Auto 1632810 736.8 ns/op 224 B/op 7 allocs/op
+BenchmarkAgentInput/131072 64994 18754 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Auto 1552076 776.0 ns/op 224 B/op 7 allocs/op
+BenchmarkAgentInput/131072 61033 32942 ns/op 131339 B/op 11 allocs/op
+BenchmarkNative/Auto 1439971 815.1 ns/op 224 B/op 7 allocs/op
+BenchmarkAgentInput/131072 62700 19359 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Auto 1537893 781.8 ns/op 224 B/op 7 allocs/op
+BenchmarkAgentInput/131072 65347 18924 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Auto 1622355 741.4 ns/op 224 B/op 7 allocs/op
+BenchmarkAgentInput/131072 64350 18659 ns/op 131340 B/op 11 allocs/op
+
+FastFlux alternating, 300ms, before, -cpu=1, 6 runs in time order
+BenchmarkNative/Strict 461178 905.5 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Auto 633324 893.3 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 632002 901.4 ns/op 240 B/op 8 allocs/op
+BenchmarkNativePost 294220 1230 ns/op 336 B/op 16 allocs/op
+BenchmarkAgentInput/4096 152253 2358 ns/op 4353 B/op 12 allocs/op
+BenchmarkAgentInput/131072 10000 32012 ns/op 131406 B/op 12 allocs/op
+BenchmarkNative/Strict 554763 902.1 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Auto 609786 888.6 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 611269 911.3 ns/op 240 B/op 8 allocs/op
+BenchmarkNativePost 285643 1238 ns/op 336 B/op 16 allocs/op
+BenchmarkAgentInput/4096 152307 2374 ns/op 4353 B/op 12 allocs/op
+BenchmarkAgentInput/131072 10000 31705 ns/op 131406 B/op 12 allocs/op
+BenchmarkNative/Strict 569808 909.1 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Auto 631939 899.8 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 573168 898.9 ns/op 240 B/op 8 allocs/op
+BenchmarkNativePost 294364 1234 ns/op 336 B/op 16 allocs/op
+BenchmarkAgentInput/4096 152354 2356 ns/op 4353 B/op 12 allocs/op
+BenchmarkAgentInput/131072 10000 31547 ns/op 131406 B/op 12 allocs/op
+BenchmarkNative/Strict 586696 911.1 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Auto 618445 909.4 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 615208 890.0 ns/op 240 B/op 8 allocs/op
+BenchmarkNativePost 291360 1277 ns/op 336 B/op 16 allocs/op
+BenchmarkAgentInput/4096 150794 3668 ns/op 4353 B/op 12 allocs/op
+BenchmarkAgentInput/131072 9964 34677 ns/op 131406 B/op 12 allocs/op
+BenchmarkNative/Strict 582288 1125 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Auto 601737 2118 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 482013 3811 ns/op 240 B/op 8 allocs/op
+BenchmarkNativePost 254112 1451 ns/op 336 B/op 16 allocs/op
+BenchmarkAgentInput/4096 154140 2926 ns/op 4353 B/op 12 allocs/op
+BenchmarkAgentInput/131072 10000 50059 ns/op 131406 B/op 12 allocs/op
+BenchmarkNative/Strict 560914 917.3 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Auto 563967 892.5 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 619741 892.3 ns/op 240 B/op 8 allocs/op
+BenchmarkNativePost 309027 1223 ns/op 336 B/op 16 allocs/op
+BenchmarkAgentInput/4096 151315 2352 ns/op 4353 B/op 12 allocs/op
+BenchmarkAgentInput/131072 10000 31824 ns/op 131406 B/op 12 allocs/op
+
+FastFlux alternating, 300ms, after, -cpu=1, 6 runs in time order
+BenchmarkNative/Strict 652759 819.4 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Auto 720450 859.6 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 696116 802.8 ns/op 224 B/op 7 allocs/op
+BenchmarkNativePost 313710 1136 ns/op 304 B/op 14 allocs/op
+BenchmarkAgentInput/4096 174802 2107 ns/op 4336 B/op 11 allocs/op
+BenchmarkAgentInput/131072 12271 28879 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Strict 621609 825.5 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Auto 711573 791.1 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 722594 795.5 ns/op 224 B/op 7 allocs/op
+BenchmarkNativePost 356026 1112 ns/op 304 B/op 14 allocs/op
+BenchmarkAgentInput/4096 171884 2081 ns/op 4336 B/op 11 allocs/op
+BenchmarkAgentInput/131072 15878 22797 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Strict 654530 808.3 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Auto 676765 795.8 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 730376 808.9 ns/op 224 B/op 7 allocs/op
+BenchmarkNativePost 364993 1089 ns/op 304 B/op 14 allocs/op
+BenchmarkAgentInput/4096 176702 2114 ns/op 4336 B/op 11 allocs/op
+BenchmarkAgentInput/131072 15932 22637 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Strict 688177 807.6 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Auto 736804 785.9 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 648312 797.4 ns/op 224 B/op 7 allocs/op
+BenchmarkNativePost 355147 1092 ns/op 304 B/op 14 allocs/op
+BenchmarkAgentInput/4096 172690 2087 ns/op 4336 B/op 11 allocs/op
+BenchmarkAgentInput/131072 15994 22635 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Strict 638764 907.2 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Auto 658034 835.6 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 683889 861.5 ns/op 224 B/op 7 allocs/op
+BenchmarkNativePost 320587 1150 ns/op 304 B/op 14 allocs/op
+BenchmarkAgentInput/4096 167425 2405 ns/op 4336 B/op 11 allocs/op
+BenchmarkAgentInput/131072 13962 24748 ns/op 131340 B/op 11 allocs/op
+BenchmarkNative/Strict 690630 813.3 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Auto 670729 790.3 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 691658 800.0 ns/op 224 B/op 7 allocs/op
+BenchmarkNativePost 377605 1090 ns/op 304 B/op 14 allocs/op
+BenchmarkAgentInput/4096 165193 2077 ns/op 4336 B/op 11 allocs/op
+BenchmarkAgentInput/131072 15792 22697 ns/op 131340 B/op 11 allocs/op
+
+Agent alternating, 1s, before, -cpu=1, 6 runs in time order
+BenchmarkAgent/Local 8890180 130.0 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1471 809318 ns/op 32411 response-B/op 743565 B/op 1329 allocs/op
+BenchmarkAgent/Local 8979036 134.2 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1465 820468 ns/op 32411 response-B/op 746830 B/op 1329 allocs/op
+BenchmarkAgent/Local 9306816 130.6 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1425 817838 ns/op 32411 response-B/op 744629 B/op 1329 allocs/op
+BenchmarkAgent/Local 9287020 129.8 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1456 817353 ns/op 32411 response-B/op 743512 B/op 1329 allocs/op
+BenchmarkAgent/Local 9248919 129.8 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1418 816356 ns/op 32411 response-B/op 744600 B/op 1329 allocs/op
+BenchmarkAgent/Local 8934182 132.4 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1456 865627 ns/op 32411 response-B/op 742993 B/op 1329 allocs/op
+
+Agent alternating, 1s, after, -cpu=1, 6 runs in time order
+BenchmarkAgent/Local 7890105 132.4 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1465 825770 ns/op 32411 response-B/op 740714 B/op 1329 allocs/op
+BenchmarkAgent/JSON 1492 791819 ns/op 32388 response-B/op 628709 B/op 1309 allocs/op
+BenchmarkAgent/Summary 2770 438231 ns/op 16237 response-B/op 351478 B/op 1239 allocs/op
+BenchmarkAgent/Local 9207051 134.4 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1322 835632 ns/op 32411 response-B/op 743532 B/op 1329 allocs/op
+BenchmarkAgent/JSON 1531 810603 ns/op 32388 response-B/op 627702 B/op 1309 allocs/op
+BenchmarkAgent/Summary 2598 436144 ns/op 16237 response-B/op 351411 B/op 1238 allocs/op
+BenchmarkAgent/Local 9315639 130.0 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1459 812253 ns/op 32411 response-B/op 742574 B/op 1329 allocs/op
+BenchmarkAgent/JSON 1539 788027 ns/op 32388 response-B/op 627675 B/op 1309 allocs/op
+BenchmarkAgent/Summary 2784 421623 ns/op 16237 response-B/op 351639 B/op 1239 allocs/op
+BenchmarkAgent/Local 9298270 128.5 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1453 814896 ns/op 32411 response-B/op 743933 B/op 1329 allocs/op
+BenchmarkAgent/JSON 1550 777021 ns/op 32388 response-B/op 627957 B/op 1309 allocs/op
+BenchmarkAgent/Summary 2803 431164 ns/op 16237 response-B/op 351602 B/op 1239 allocs/op
+BenchmarkAgent/Local 9136318 130.0 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1456 825070 ns/op 32411 response-B/op 743067 B/op 1329 allocs/op
+BenchmarkAgent/JSON 1534 787565 ns/op 32388 response-B/op 627172 B/op 1309 allocs/op
+BenchmarkAgent/Summary 2802 412903 ns/op 16237 response-B/op 351538 B/op 1239 allocs/op
+BenchmarkAgent/Local 9315079 129.4 ns/op 128 B/op 3 allocs/op
+BenchmarkAgent/SSE 1443 817600 ns/op 32411 response-B/op 746193 B/op 1329 allocs/op
+BenchmarkAgent/JSON 1539 851838 ns/op 32388 response-B/op 627180 B/op 1309 allocs/op
+BenchmarkAgent/Summary 2744 475563 ns/op 16237 response-B/op 351258 B/op 1238 allocs/op
+
+Separate compile verification, 1s, before, -cpu=1, 6 runs in time order
+BenchmarkCompile 20710 57591 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 21427 57430 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 21792 56978 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 10000 114027 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 19791 63047 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 19736 60035 ns/op 45456 B/op 926 allocs/op
+
+Separate compile verification, 1s, after, -cpu=1, 6 runs in time order
+BenchmarkCompile 20276 58445 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 21195 56748 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 21009 58490 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 20737 56815 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 21565 55732 ns/op 45456 B/op 926 allocs/op
+BenchmarkCompile 21285 56267 ns/op 45456 B/op 926 allocs/op
+
+Separate web verification, 1s, before, -cpu=1, 6 runs in time order
+BenchmarkRouter/Static/OmniFlux 5667218 246.9 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 4763248 225.6 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5488292 226.6 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5138337 222.5 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5654266 223.6 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5548794 220.2 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5023280 233.1 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5060402 234.3 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5145650 240.7 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5125928 234.0 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5214780 237.7 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5063923 236.7 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4720369 253.9 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4775337 249.2 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4830304 251.0 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4732279 246.5 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4938642 267.8 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4504893 249.7 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/JSON/OmniFlux 4016404 318.0 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3695162 307.6 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3829354 309.2 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3851685 298.4 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3960828 318.7 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3987502 318.2 ns/op 112 B/op 4 allocs/op
+
+Separate web verification, 1s, after, -cpu=1, 6 runs in time order
+BenchmarkRouter/Static/OmniFlux 5042817 220.9 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5406476 219.5 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5357680 222.5 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5679613 222.7 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5426194 218.2 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Static/OmniFlux 5768766 219.6 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5134480 229.6 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5042578 225.3 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5129092 225.1 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5321487 226.1 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 5258128 236.0 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Param/OmniFlux 4987916 252.2 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4624202 263.7 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4567992 261.0 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4575318 259.8 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4524628 262.9 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4510722 261.7 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/Multi/OmniFlux 4728235 264.1 ns/op 80 B/op 2 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3848383 325.3 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3784675 330.3 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3979682 326.2 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3740650 316.4 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3707996 319.8 ns/op 112 B/op 4 allocs/op
+BenchmarkRouter/JSON/OmniFlux 3869814 317.7 ns/op 112 B/op 4 allocs/op
+
+Separate fast verification, 1s, before, -cpu=1, 6 runs in time order
+BenchmarkNative/Strict 1283674 933.8 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Strict 1322894 905.6 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Strict 1334660 897.4 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Strict 1331900 891.3 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Strict 1370572 879.1 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Strict 1342471 912.5 ns/op 272 B/op 11 allocs/op
+BenchmarkNative/Auto 1363033 882.5 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Auto 1342840 892.9 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Auto 1355851 881.5 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Auto 1393342 880.0 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Auto 1216886 963.7 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Auto 1213605 977.3 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 1346834 890.8 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 1339628 890.7 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 1337052 899.6 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 1274425 1352 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 1000000 1188 ns/op 240 B/op 8 allocs/op
+BenchmarkNative/Mixed 1000000 1153 ns/op 240 B/op 8 allocs/op
+BenchmarkNativePost 990448 2894 ns/op 336 B/op 16 allocs/op
+BenchmarkNativePost 932080 2158 ns/op 336 B/op 16 allocs/op
+BenchmarkNativePost 902433 1682 ns/op 336 B/op 16 allocs/op
+BenchmarkNativePost 819284 2883 ns/op 336 B/op 16 allocs/op
+BenchmarkNativePost 903614 1316 ns/op 336 B/op 16 allocs/op
+BenchmarkNativePost 1000000 1247 ns/op 336 B/op 16 allocs/op
+
+Separate fast verification, 1s, after, -cpu=1, 6 runs in time order
+BenchmarkNative/Strict 1546934 780.0 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Strict 1491472 815.6 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Strict 1000000 1100 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Strict 1335404 882.5 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Strict 1000000 1137 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Strict 1000000 2008 ns/op 256 B/op 10 allocs/op
+BenchmarkNative/Auto 1432239 849.3 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Auto 1000000 2024 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Auto 1000000 1651 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Auto 1417942 860.6 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Auto 1000000 2499 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Auto 1248483 923.1 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 1000000 1432 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 1000000 2306 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 1375851 1293 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 1000000 2229 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 1404637 872.2 ns/op 224 B/op 7 allocs/op
+BenchmarkNative/Mixed 1000000 1957 ns/op 224 B/op 7 allocs/op
+BenchmarkNativePost 1000000 1716 ns/op 304 B/op 14 allocs/op
+BenchmarkNativePost 1000000 2554 ns/op 304 B/op 14 allocs/op
+BenchmarkNativePost 1000000 1213 ns/op 304 B/op 14 allocs/op
+BenchmarkNativePost 1000000 2417 ns/op 304 B/op 14 allocs/op
+BenchmarkNativePost 1000000 3093 ns/op 304 B/op 14 allocs/op
+BenchmarkNativePost 1000000 2279 ns/op 304 B/op 14 allocs/op
+
+Separate net/http server profile, no client CPU included
+=== RUN   TestIsolated
+round,clients,framework,requests,failed,req_per_sec,p50_ms,p99_ms
+1,96,OmniFlux,150468,0,75208,1.057,4.620
+1,384,OmniFlux,166558,0,82901,4.403,13.313
+1,768,OmniFlux,162686,0,81014,9.315,21.082
+--- PASS: TestIsolated (6.33s)
+PASS
+      flat  flat%   sum%        cum   cum%
+    13.87s 68.87% 68.87%     13.87s 68.87%  syscall.rawsyscalln
+     1.80s  8.94% 77.81%      1.80s  8.94%  runtime.usleep
+     1.53s  7.60% 85.40%      1.53s  7.60%  runtime.pthread_cond_wait
+     1.21s  6.01% 91.41%      1.21s  6.01%  runtime.kevent
+     0.72s  3.57% 94.99%      0.72s  3.57%  runtime.pthread_cond_signal
+     0.04s   0.2% 95.18%      0.18s  0.89%  runtime.unlock2
+     0.02s 0.099% 95.28%      1.51s  7.50%  runtime.lock2
+     0.02s 0.099% 95.38%      0.74s  3.67%  runtime.stealWork
+     0.01s  0.05% 95.43%     13.85s 68.77%  internal/poll.ignoringEINTRIO
+     0.01s  0.05% 95.48%      0.11s  0.55%  net/http.(*chunkWriter).writeHeader
+      flat  flat%   sum%        cum   cum%
+    0.23GB 20.48% 20.48%     0.23GB 20.48%  net/textproto.readMIMEHeader
+    0.20GB 17.20% 37.68%     0.20GB 17.20%  net/http.Header.Clone
+    0.19GB 16.30% 53.98%     0.20GB 17.33%  github.com/herlanai/omniflux.attachTrace
+    0.15GB 13.44% 67.43%     0.48GB 41.65%  net/http.readRequestLimit
+    0.15GB 12.76% 80.19%     0.67GB 58.89%  net/http.(*conn).readRequest
+    0.08GB  6.70% 86.88%     0.08GB  6.70%  net/url.parse
+    0.04GB  3.41% 90.30%     0.04GB  3.50%  context.withCancel (inline)
+    0.04GB  3.11% 93.41%     0.04GB  3.11%  net.(*conn).Read
+    0.01GB  1.02% 94.44%     0.01GB  1.02%  github.com/herlanai/omniflux.newTraceID
+    0.01GB  0.98% 95.42%     0.01GB  0.98%  net/textproto.(*Reader).ReadLine (inline)

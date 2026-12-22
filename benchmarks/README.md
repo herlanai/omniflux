@@ -1,5 +1,7 @@
 # 高并发复测与瓶颈分析
 
+[HTTP 与 Agent 性能复测](agent-api.md)对比新旧 FastFlux、标准 Flux、Gin、chi 和 HttpRouter，并测量 128 KiB 请求与真实 MCP 工具调用。
+
 [FastFlux、Flux 与 Gin 同机对照](engines.md)使用 `fastflux.NewServer` 和 `flux.NewServer`，比较普通长连接与 HTTP/1.1 流水线，另设开启相同追踪规则的 Gin 对照组。[原始数据](engines.txt)包含四轮吞吐和延迟。普通长连接的样本区间有重叠，流水线数据只适用于支持批量发送独立请求的客户端和代理。
 
 [新旧入口对照](managed.md)比较旧版 `fastflux.New`、新版 Auto 和混合服务中原生 JSON 路由的开销。

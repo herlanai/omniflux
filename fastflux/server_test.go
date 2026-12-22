@@ -1,12 +1,16 @@
 package fastflux_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -212,5 +216,135 @@ func TestNativeBodyReuse(t *testing.T) {
 		if c.Response.StatusCode() != 200 || string(c.Response.Body()) != body {
 			t.Fatalf("response status %d, got %d bytes for %d", c.Response.StatusCode(), len(c.Response.Body()), len(body))
 		}
+	}
+}
+
+func TestNativeBufferedJSON(t *testing.T) {
+	type input struct {
+		Name string `json:"name"`
+	}
+	var names []string
+	op := flux.DefineContext("echo", "Echo name", func(c flux.Context, in input) (input, error) {
+		names = append(names, in.Name)
+		if err := c.Decode(&input{}); err != io.EOF {
+			t.Errorf("second read returned %v", err)
+		}
+		return in, nil
+	})
+	app := flux.Compile(
+		flux.AcceptJSON("/echo", op),
+		flux.AcceptJSON("/prefix", op).Through(func(c flux.Context, next flux.Next) flux.Reply {
+			if _, err := io.CopyN(io.Discard, c.Request.Body, 1); err != nil {
+				t.Error(err)
+			}
+			return next(c)
+		}),
+		flux.AcceptJSON("/limited", op).Through(func(c flux.Context, next flux.Next) flux.Reply {
+			c.Request.Body = http.MaxBytesReader(nil, c.Request.Body, 4)
+			return next(c)
+		}),
+	)
+	server := fastflux.New(app)
+	var req fasthttp.RequestCtx
+	req.Init(&fasthttp.Request{}, nil, nil)
+	req.Request.Header.SetMethod("POST")
+	for _, tc := range []struct {
+		path, body string
+		status     int
+	}{
+		{"/echo", `{"name":"first"}`, 200},
+		{"/echo", `{"name":"other","extra":1}`, 400},
+		{"/echo", " null\n", 400},
+		{"/echo", "{}{}", 400},
+		{"/echo", "", 400},
+		{"/limited", `{"name":"large"}`, 413},
+		{"/prefix", `!{"name":"later"}`, 200},
+	} {
+		req.Response.Reset()
+		req.Request.SetRequestURI(tc.path)
+		req.Request.SetBodyString(tc.body)
+		server.Handler(&req)
+		if req.Response.StatusCode() != tc.status || len(req.Response.Header.Peek(flux.TraceHeader)) == 0 {
+			t.Fatalf("%s %q got %s", tc.path, tc.body, req.Response.String())
+		}
+		if tc.status == 200 && string(req.Response.Header.ContentType()) != "application/json; charset=utf-8" {
+			t.Errorf("unexpected content type %q", req.Response.Header.ContentType())
+		}
+	}
+	req.Request.SetBodyString(strings.Repeat("x", 24))
+	if strings.Join(names, ",") != "first,later" {
+		t.Fatal(names)
+	}
+}
+
+func TestNativeHeaderOwnership(t *testing.T) {
+	replacement := http.Header{"X-External": {"keep"}}
+	srv := fastflux.New(flux.Compile(flux.GET("/", func(c flux.Context) flux.Reply {
+		h := c.Request.Header
+		if strings.Join(h.Values("X-A"), ",") != "first,second" || h.Get("X-External") != "" {
+			t.Errorf("unexpected repeated or stale headers %v", h)
+		}
+		h.Add("X-B", "extra")
+		if h.Get("X-C") != "c" || h.Get("X-D") != "d" || h.Get("X-E") != "e" {
+			t.Errorf("headers damaged by append %v", h)
+		}
+		c.Request.Header = replacement
+		return flux.Empty(204)
+	})))
+	var req fasthttp.RequestCtx
+	req.Init(&fasthttp.Request{}, nil, nil)
+	req.Request.SetRequestURI("/")
+	req.Request.Header.Add("X-A", "first")
+	req.Request.Header.Add("X-A", "second")
+	for _, letter := range []string{"b", "c", "d", "e"} {
+		req.Request.Header.Add("X-"+letter, letter)
+	}
+	for range 2 {
+		req.Response.Reset()
+		srv.Handler(&req)
+		if req.Response.StatusCode() != 204 || replacement.Get("X-External") != "keep" {
+			t.Fatal(req.Response.StatusCode(), replacement)
+		}
+	}
+}
+
+func TestNativeUploadCleanup(t *testing.T) {
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("upload", "sample.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, "payload"); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var upload *multipart.FileHeader
+	srv := fastflux.New(flux.Compile(flux.POST("/", func(c flux.Context) flux.Reply {
+		if err := c.Request.ParseMultipartForm(0); err != nil {
+			t.Fatal(err)
+		}
+		f := c.Request.MultipartForm
+		t.Cleanup(func() { _ = f.RemoveAll() })
+		upload = f.File["upload"][0]
+		return flux.Empty(204)
+	})))
+	var req fasthttp.RequestCtx
+	req.Init(&fasthttp.Request{}, nil, nil)
+	req.Request.Header.SetMethod("POST")
+	req.Request.SetRequestURI("/")
+	req.Request.Header.SetContentType(form.FormDataContentType())
+	req.Request.SetBody(body.Bytes())
+	srv.Handler(&req)
+	if upload == nil || req.Response.StatusCode() != 204 {
+		t.Fatal(req.Response.StatusCode())
+	}
+	if f, err := upload.Open(); err == nil {
+		f.Close()
+		t.Fatal("temporary upload survived request cleanup")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
 	}
 }

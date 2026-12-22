@@ -70,7 +70,7 @@ func measureBatches(t *testing.T, round, clients int, name, base string, depth i
 	start := make(chan struct{})
 	var until time.Time
 	wire := pipeline || os.Getenv("OMNIFLUX_WIRE") == "1"
-	traced := name != "Plain" && name != "Gin" && !strings.HasPrefix(name, "Gin-P")
+	traced := name != "Plain" && name != "Gin" && name != "HttpRouter" && name != "Chi" && !strings.HasPrefix(name, "Gin-P")
 	closeClients := make([]func(), clients)
 	times := make([][]time.Duration, clients)
 	failures := make([]int, clients)

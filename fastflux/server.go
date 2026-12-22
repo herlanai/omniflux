@@ -13,6 +13,7 @@ import (
 	"time"
 
 	flux "github.com/herlanai/omniflux"
+	"github.com/herlanai/omniflux/internal/transport"
 	"github.com/valyala/fasthttp"
 )
 
@@ -102,18 +103,18 @@ func (a *adapter) serve(c *fasthttp.RequestCtx) {
 // An exchange belongs to one synchronous handler. Keep the reader with
 // the request so buffered POSTs do not allocate a reader and closer per call.
 type exchange struct {
-	in       request
-	header   http.Header
-	response *fasthttp.Response
-	status   int
+	in                    request
+	header, requestHeader http.Header
+	response              *fasthttp.Response
+	status                int
 }
 
 func (a *adapter) serveNative(c *fasthttp.RequestCtx, target requestTarget, handler http.Handler) {
 	x, _ := a.pool.Get().(*exchange)
 	if x == nil {
-		x = &exchange{header: make(http.Header)}
-		x.in.Header = make(http.Header)
+		x = &exchange{header: make(http.Header), requestHeader: make(http.Header)}
 	}
+	x.in.Header = x.requestHeader
 	x.response = &c.Response
 	defer a.release(c, x)
 
@@ -138,12 +139,24 @@ func (a *adapter) release(c *fasthttp.RequestCtx, x *exchange) {
 
 	// Reuse only the two maps. Drop all references to the parser, body and
 	// request context, including those held by the embedded URL and reader.
-	headers := x.in.Header
-	clear(headers)
+	if x.in.MultipartForm != nil {
+		_ = x.in.MultipartForm.RemoveAll()
+	}
+	// A handler may have replaced Request.Header with its own map.
+	clear(x.requestHeader)
 	clear(x.header)
-	*x = exchange{header: x.header}
-	x.in.Header = headers
+	*x = exchange{header: x.header, requestHeader: x.requestHeader}
 	a.pool.Put(x)
+}
+
+func (x *exchange) NativeRequest() *http.Request { return &x.in.Request }
+
+// WriteJSON sets the type directly on the engine, avoiding a temporary
+// header slice. WriteHeader still commits the trace and any other headers.
+func (x *exchange) WriteJSON(body transport.JSON) {
+	x.WriteHeader(http.StatusOK)
+	x.response.Header.SetContentType("application/json; charset=utf-8")
+	x.response.AppendBody(body)
 }
 
 func (x *exchange) Header() http.Header { return x.header }

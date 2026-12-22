@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/herlanai/omniflux/internal/transport"
 	"github.com/valyala/fasthttp"
 )
 
@@ -55,14 +56,11 @@ func connectionContext(c *fasthttp.RequestCtx) context.Context {
 	return context.Background()
 }
 
-type requestBody struct{ bytes.Reader }
-
-func (*requestBody) Close() error { return nil }
-
 type request struct {
 	http.Request
 	simpleURL url.URL
-	body      requestBody
+	body      transport.Body
+	single    [4][1]string
 }
 
 func (r *request) init(c *fasthttp.RequestCtx, target requestTarget, body []byte) {
@@ -90,6 +88,7 @@ func (r *request) init(c *fasthttp.RequestCtx, target requestTarget, body []byte
 		r.RemoteAddr = c.RemoteAddr().String()
 	}
 	r.TLS, r.Close = c.TLSConnectionState(), h.ConnectionClose()
+	used := 0
 	for k, v := range h.All() {
 		// Host already lives in r.Host. Skip it before allocating a map key.
 		if bytes.EqualFold(k, []byte("Host")) {
@@ -101,7 +100,15 @@ func (r *request) init(c *fasthttp.RequestCtx, target requestTarget, body []byte
 		case "Transfer-Encoding":
 			r.TransferEncoding = append(r.TransferEncoding, string(v))
 		default:
-			r.Header[key] = append(r.Header[key], string(v))
+			// Most headers occur once. Cap each slice at one so appending a
+			// duplicate never overwrites a neighboring header.
+			if used < len(r.single) && r.Header[key] == nil {
+				r.single[used][0] = string(v)
+				r.Header[key] = r.single[used][:]
+				used++
+			} else {
+				r.Header[key] = append(r.Header[key], string(v))
+			}
 		}
 	}
 	r.ContentLength, r.Body = int64(len(body)), http.NoBody

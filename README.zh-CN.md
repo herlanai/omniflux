@@ -100,7 +100,29 @@ func greet(_ flux.Context, in input) (output, error) {
 }
 ```
 
-本地调用 `hello.Call(ctx, input{Name: "Ada"})` 无需启动网络服务。调用 `CheckContext` 会返回一个带新规则的操作，原值保持不变。给操作绑定 HTTP 路径不会把它加入 MCP 工具列表，只有显式 `Publish` 的操作才会被该服务器公开。
+本地调用 `hello.Call(ctx, input{Name: "Ada"})` 无需启动网络服务。调用 `CheckContext` 会返回一个带新规则的操作，原值保持不变。给操作绑定 HTTP 路径不会把它加入 MCP 工具列表，只有显式调用 `Publish` 或 `PublishWith` 的操作才会被该服务器公开。
+
+### 为 Agent 提供工具信息
+
+公开给不同客户端的服务，可继续用 `Publish`，让 SDK 同时提供结构化结果和完整 JSON 文本。如果确认客户端会读取 `structuredContent`，可以将上面的工具发布和路由替换为下面的配置。这里的 `mcp` 来自 `github.com/modelcontextprotocol/go-sdk/mcp`。
+
+```go
+tools := mcpflux.New("greetings", "1.0.0")
+mcpflux.PublishWith(tools, hello, mcpflux.ToolOptions[output]{
+    Title:       "Greet someone",
+    Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+    Text:        func(out output) string { return out.Message },
+})
+agent := mcpflux.Streamable("/mcp", tools, mcpflux.Options{
+    JSONResponse: true,
+    MaxBodyBytes: 1 << 20,
+})
+app := flux.Compile(agent)
+```
+
+`Title` 和 `Annotations` 便于客户端发现工具。只读提示不能用于鉴权。`Text` 只处理成功结果，对象的完整结构仍由 SDK 校验并返回。搜索类工具可用它返回命中条数，避免再发送整份文档列表。只读文本的客户端将只看到摘要。省略回调或返回空字符串可保留 [MCP 建议的完整文本](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content)。
+
+`JSONResponse` 独立控制普通 RPC 的单次 JSON 响应，默认保持 SSE。需要在请求中推送进度时保留默认值。升级时请按字段名构造 `mcpflux.Options`。参见[工具发现与调用示例](examples/agent/main.go)和[实测结果](benchmarks/agent-api.md)。
 
 ## 请求上下文
 
@@ -244,6 +266,8 @@ handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Re
 每条访问日志包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
 
 ## 性能与限制
+
+[新旧版本、Gin、chi 与 HttpRouter 六轮对照](benchmarks/agent-api.md)包含普通 HTTP、流水线、128 KiB 输入和官方 MCP 客户端实测。普通 384 并发下 FastFlux Auto 与 Gin 吞吐接近。支持结构化结果的客户端在本组 64 条检索结果中启用 JSON 响应与摘要后，响应体从 32,411 字节降到 16,237 字节。
 
 以下是 [FastFlux、Flux 与 Gin 同机对照](benchmarks/engines.md)的四轮中位吞吐量，单位为请求数/秒。测试在 Apple M5 上使用 Go 1.27.5，通过 HTTP/1.1 回环长连接访问 202 条路由中的 `GET /json/{id}`，动态编码小型 JSON。共校验 30,618,523 次响应，失败数为零。
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/herlanai/omniflux/internal/transport"
 	"github.com/herlanai/omnison"
 )
 
@@ -67,6 +68,9 @@ func decodeJSON(r *http.Request, dst any, rejectNull bool) error {
 	if r == nil || r.Body == nil {
 		return io.EOF
 	}
+	if b, ok := r.Body.(*transport.Body); ok {
+		return decodeBytes(transport.Take(b), dst, rejectNull)
+	}
 	buf := requestBuffers.Get().(*bytes.Buffer)
 	if large := takeLargeScratch(r.ContentLength); large != nil {
 		*buf = *bytes.NewBuffer(large)
@@ -87,11 +91,14 @@ func decodeJSON(r *http.Request, dst any, rejectNull bool) error {
 	if _, err := buf.ReadFrom(r.Body); err != nil {
 		return err
 	}
-	if buf.Len() == 0 {
+	return decodeBytes(buf.Bytes(), dst, rejectNull)
+}
+
+// Omnison owns decoded strings on both the streaming and buffered paths.
+func decodeBytes(data []byte, dst any, rejectNull bool) error {
+	if len(data) == 0 {
 		return io.EOF
 	}
-	// Omnison owns the decoded strings, so the reader buffer can be reused.
-	data := buf.Bytes()
 	if rejectNull && bytes.Equal(bytes.Trim(data, " \n\r\t"), []byte("null")) {
 		return errNullInput
 	}
@@ -113,9 +120,13 @@ func writeResult(w http.ResponseWriter, v any, sizeHint int64) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	w.Header()["Content-Type"] = []string{"application/json; charset=utf-8"}
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
+	if x, ok := w.(transport.Exchange); ok {
+		x.WriteJSON(body)
+	} else {
+		w.Header()["Content-Type"] = []string{"application/json; charset=utf-8"}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
+	}
 	slot.release(body)
 }
 

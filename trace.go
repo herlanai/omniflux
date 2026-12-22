@@ -9,6 +9,8 @@ import (
 	randv2 "math/rand/v2"
 	"net/http"
 	"sync"
+
+	"github.com/herlanai/omniflux/internal/transport"
 )
 
 // TraceHeader is the HTTP response header carrying the current trace ID.
@@ -180,6 +182,12 @@ func (hit *target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !hit.native {
 		hit.handler.ServeHTTP(w, r.WithContext(t))
+		return
+	}
+	// FastFlux already owns a private request for the duration of the call.
+	if x, ok := w.(transport.Exchange); ok && x.NativeRequest() == r {
+		*r = *r.WithContext(t)
+		hit.handler.ServeHTTP(w, r)
 		return
 	}
 	view := nativeRequests.Get().(*http.Request)
