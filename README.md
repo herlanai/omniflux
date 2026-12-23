@@ -10,7 +10,7 @@ The default **Flux** server uses Go’s `net/http`. The optional [FastFlux](fast
 
 ## Quick start
 
-The core module requires Go 1.25 or later. FastFlux and the benchmarks require Go 1.26 or later. The repository toolchain, CI, and container builds use Go 1.27.5.
+The core module and FastFlux require Go 1.26 or later. The benchmarks require Go 1.26.10 or later. The repository toolchain, CI, and container builds use Go 1.27.5.
 
 From the repository root, start the [hello example](examples/hello/main.go). It uses `flux.NewServer` and listens on `127.0.0.1:8080` by default.
 

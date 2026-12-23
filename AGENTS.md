@@ -94,7 +94,7 @@ fasthttp buffers the entire request body before routing. The default limit is 1 
 
 ## Verify changes locally
 
-The root module requires Go 1.25 or later. The separate modules in `fastflux/` and `benchmarks/` require Go 1.26 or later and use `replace` directives to reference local code. The repository and [CI](.github/workflows/) use Go 1.27.5. Keep fasthttp and Gin dependencies in their respective submodules.
+The root module and `fastflux/` require Go 1.26 or later. The `benchmarks/` module requires Go 1.26.10 or later. Both nested modules use `replace` directives to reference local code. The repository and [CI](.github/workflows/) use Go 1.27.5. Keep fasthttp and Gin dependencies in their respective submodules.
 
 Run the relevant checks from the repository root. The root `go test ./...` skips both nested modules. Check all three modules when changing shared routing, context, or JSON behavior.
 
