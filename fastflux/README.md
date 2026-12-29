@@ -51,7 +51,11 @@ On a mixed fasthttp listener, each request matches the compiled routing table in
 
 Both fasthttp modes require HTTP/1.1 origin-form targets such as `/items/7?q=x`. They buffer uploads before routing, with a default 1 MiB limit, a 10 second read timeout and a 90 second idle timeout. `srv.MaxRequestBodySize` applies to fasthttp only. Use `flux.MaxBody` for a route limit independent of transport. Native-only Auto rejects upgrades and request trailers. Copy request data, including URL fields, before returning. Handler return cancels the request context. Do not rely on prompt disconnect cancellation under fasthttp. For long-lived MCP sessions and cancellable inference, prefer Standard or Auto with HTTP routes.
 
-The original `fastflux.New(app)` still returns a configurable `*fasthttp.Server` and rejects non-native services at startup. See the [FastFlux, Flux, and Gin comparison](../benchmarks/engines.md) and [managed server measurements](../benchmarks/managed.md).
+For HTTP/1.1 clients that pipeline independent requests, try `srv.WriteBufferSize = 16 << 10` before startup and measure throughput and tail latency. The default of zero uses fasthttp's 4 KiB buffer. A 16 KiB buffer costs up to 12 KiB more per active writer. It does not enable pipelining on the client, change the request size limits, or affect the standard server.
+
+Managed fasthttp connections reuse an owned copy of an unchanged Host, User-Agent, Accept or Accept-Encoding value. Each slot holds at most 256 bytes. The server compares the current bytes on every request and keeps credentials, cookies, trace IDs, targets and bodies out of these slots.
+
+The original `fastflux.New(app)` still returns a configurable `*fasthttp.Server` and rejects non-native services at startup. See the [handler and transport measurements](../benchmarks/dispatch.md) and [managed server comparison](../benchmarks/managed.md).
 
 ## 运行示例
 
@@ -69,4 +73,8 @@ The original `fastflux.New(app)` still returns a configurable `*fasthttp.Server`
 
 请求处理结束时上下文取消。不要在处理器返回后保留请求、URL 指针或请求体，异步任务需要的数据请提前复制。fasthttp 无法保证客户端断开时立即取消请求。长连接 MCP 和需要及时停止推理的接口建议走默认引擎。
 
-原有 `fastflux.New(app)` 仍返回 `*fasthttp.Server`，只接受纯原生服务。详见 [FastFlux、Flux 与 Gin 同机对照](../benchmarks/engines.md)和[新旧入口对照压测](../benchmarks/managed.md)。
+若客户端和代理支持在同一条 HTTP/1.1 连接上连续发送多个独立请求，可在启动前设置 `srv.WriteBufferSize = 16 << 10`，实测吞吐和尾延迟。默认值零沿用 fasthttp 的 4 KiB 写缓冲。改为 16 KiB 后，每个活跃写入器额外占用约 12 KiB。这项设置不会让客户端自动使用流水线，也不改变请求大小限制或标准服务端行为。
+
+受管的 fasthttp 连接对 Host、User-Agent、Accept 和 Accept-Encoding 逐次比较当前请求字节，内容相同时复用已有字符串。每项最多保留 256 字节。此机制不缓存授权头、Cookie、追踪 ID、请求目标或正文。
+
+原有 `fastflux.New(app)` 仍返回 `*fasthttp.Server`，只接受纯原生服务。详见[处理器和网络实测](../benchmarks/dispatch.md)和[新旧入口对照压测](../benchmarks/managed.md)。

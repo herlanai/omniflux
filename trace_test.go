@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
@@ -184,6 +185,40 @@ func TestTraceIsolation(t *testing.T) {
 	wg.Wait()
 }
 
+func TestTraceBatches(t *testing.T) {
+	app := flux.Compile(flux.GET("/", func(c flux.Context) flux.Reply {
+		return flux.Text(200, c.TraceID())
+	}))
+	req := httptest.NewRequest("GET", "/", nil)
+	seen := make(map[string]bool)
+	check := func(id string) {
+		t.Helper()
+		if !validGenerated(id) || seen[id] {
+			t.Fatalf("invalid or repeated ID %q", id)
+		}
+		seen[id] = true
+	}
+	// Interleave independent entry points across more than one stream's
+	// seed interval. An inbound ID must never enter the generated batches.
+	for i := range 5000 {
+		check(flux.NewContext(context.Background(), flux.Local, nil).TraceID())
+		if i%11 == 0 {
+			req.Header.Set(flux.TraceHeader, "from-edge")
+		} else {
+			req.Header.Del(flux.TraceHeader)
+		}
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, req)
+		id := w.Header().Get(flux.TraceHeader)
+		if id != w.Body.String() || (i%11 == 0 && id != "from-edge") {
+			t.Fatalf("iteration %d returned ID %q and body %q", i, id, w.Body.String())
+		}
+		if i%11 != 0 {
+			check(id)
+		}
+	}
+}
+
 // Native middleware and the endpoint may share a temporary request, but
 // derived Go contexts, independent request clones and response headers must
 // remain valid across subsequent calls.
@@ -262,6 +297,53 @@ func TestTraceHeaderMutation(t *testing.T) {
 	w.Header()[flux.TraceHeader][0] = "overwritten"
 	if id := flux.TraceID(saved); id != w.Body.String() || !validGenerated(id) {
 		t.Fatal("response header mutation changed the request trace")
+	}
+}
+
+func TestWithoutHTTPTrace(t *testing.T) {
+	handler := func(c flux.Context) flux.Reply {
+		if c.Pattern() != "GET /items/{id}" || c.Path("id") != "42" {
+			t.Fatalf("missing route metadata: %q", c.Pattern())
+		}
+		return flux.Text(200, c.TraceID())
+	}
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, flux.TraceID(r.Context()))
+	})
+	app := flux.Compile(flux.GET("/items/{id}", handler))
+	plain := app.WithoutHTTPTrace()
+	if !plain.NativeOnly() || !app.NativeOnly() {
+		t.Fatal("trace configuration changed transport selection")
+	}
+	for _, tc := range []struct {
+		h            http.Handler
+		method, path string
+		status       int
+		traced       bool
+	}{
+		{plain, "GET", "/items/42", 200, false},
+		{plain.NativeHandler("GET", "/items/42"), "GET", "/items/42", 200, false},
+		{plain, "GET", "/missing", 404, false},
+		{plain, "POST", "/items/42", 405, false},
+		{plain.WithFallback(fallback), "GET", "/missing", 200, false},
+		{app.WithFallback(fallback).WithoutHTTPTrace(), "GET", "/missing", 200, false},
+		{flux.Around(plain), "GET", "/items/42", 200, true},
+		{app.WithFallback(fallback), "GET", "/missing", 200, true},
+		{app, "GET", "/items/42", 200, true},
+		{app, "POST", "/items/42", 405, true},
+		{app, "GET", "/missing", 404, true},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, nil)
+		r.Header.Set(flux.TraceHeader, "edge-42")
+		w := httptest.NewRecorder()
+		tc.h.ServeHTTP(w, r)
+		want := ""
+		if tc.traced {
+			want = "edge-42"
+		}
+		if w.Code != tc.status || w.Header().Get(flux.TraceHeader) != want || tc.status == 200 && w.Body.String() != want {
+			t.Errorf("%s %s, traced=%t: %d %v %q", tc.method, tc.path, tc.traced, w.Code, w.Header(), w.Body.String())
+		}
 	}
 }
 

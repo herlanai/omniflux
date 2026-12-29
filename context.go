@@ -199,21 +199,22 @@ func (c Context) Path(name string) string {
 	if c.fields == nil || c.Request == nil {
 		return ""
 	}
-	for _, f := range *c.fields {
-		if f.name == name {
-			return f.read(c.Request.URL.Path)
+	fields := *c.fields
+	for i := range fields {
+		if fields[i].name == name {
+			return fields[i].read(c.Request.URL.Path)
 		}
 	}
 	return ""
 }
 
-// Query returns the first value for a query key. For repeated lookups,
-// parse Request.URL.Query once and reuse the result.
+// Query returns the first valid value for a query key, like URL.Query().Get.
+// For many lookups, parse Request.URL.Query once and reuse the result.
 func (c Context) Query(key string) string {
-	if c.Request == nil {
+	if c.Request == nil || c.Request.URL == nil || c.Request.URL.RawQuery == "" {
 		return ""
 	}
-	return c.Request.URL.Query().Get(key)
+	return queryValue(c.Request.URL, key)
 }
 
 // Decode reads exactly one JSON value, rejecting unknown struct fields.

@@ -1,0 +1,86 @@
+Additional single-CPU measurements, Go 1.27.5, Apple M2 Max, darwin/arm64.
+The host was under variable load. These samples are separate from dispatch.csv.
+Six alternating rounds with the same compiled binaries, test.benchtime=1s.
+No server or client processes ran as part of this test.
+
+version: base
+round: 1
+BenchmarkRouter/Static/OmniFlux         	 4198704	       373.8 ns/op	      80 B/op	       2 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3542812	       694.1 ns/op	     112 B/op	       4 allocs/op
+BenchmarkNativeMiddleware/Plain         	 4502845	       256.6 ns/op	      80 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4483254	       371.4 ns/op	     144 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 1513219	      2004 ns/op	     160 B/op	       4 allocs/op
+round: 2
+BenchmarkRouter/Static/OmniFlux         	 1000000	      1460 ns/op	      80 B/op	       2 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3489033	       357.9 ns/op	     112 B/op	       4 allocs/op
+BenchmarkNativeMiddleware/Plain         	 5690338	       339.7 ns/op	      80 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/Pass          	 3074653	      1150 ns/op	     144 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 1000000	      2311 ns/op	     160 B/op	       4 allocs/op
+round: 3
+BenchmarkRouter/Static/OmniFlux         	 1201177	      1437 ns/op	      80 B/op	       2 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3309586	       345.1 ns/op	     112 B/op	       4 allocs/op
+BenchmarkNativeMiddleware/Plain         	 4605716	       228.1 ns/op	      80 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4467117	       302.5 ns/op	     144 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 3338575	      1633 ns/op	     160 B/op	       4 allocs/op
+round: 4
+BenchmarkRouter/Static/OmniFlux         	 5232201	       570.4 ns/op	      80 B/op	       2 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 2918131	       913.4 ns/op	     112 B/op	       4 allocs/op
+BenchmarkNativeMiddleware/Plain         	 4656162	       357.1 ns/op	      80 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/Pass          	 1000000	      1375 ns/op	     144 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 3558661	       651.8 ns/op	     160 B/op	       4 allocs/op
+round: 5
+BenchmarkRouter/Static/OmniFlux         	 4505017	       243.7 ns/op	      80 B/op	       2 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3606184	       331.7 ns/op	     112 B/op	       4 allocs/op
+BenchmarkNativeMiddleware/Plain         	 5560495	       220.3 ns/op	      80 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4474116	       271.5 ns/op	     144 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 3869491	       313.2 ns/op	     160 B/op	       4 allocs/op
+round: 6
+BenchmarkRouter/Static/OmniFlux         	 5210269	       234.4 ns/op	      80 B/op	       2 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3638604	       328.9 ns/op	     112 B/op	       4 allocs/op
+BenchmarkNativeMiddleware/Plain         	 5487202	       222.0 ns/op	      80 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4412650	       269.1 ns/op	     144 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 3775964	       317.1 ns/op	     160 B/op	       4 allocs/op
+
+version: final
+round: 1
+BenchmarkRouter/Static/OmniFlux         	 1000000	      1013 ns/op	      80 B/op	       1 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 1000000	      1087 ns/op	     112 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/Plain         	 2944599	       667.4 ns/op	      80 B/op	       1 allocs/op
+BenchmarkNativeMiddleware/Pass          	 3885273	       274.2 ns/op	     144 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 3943402	       325.9 ns/op	     160 B/op	       3 allocs/op
+round: 2
+BenchmarkRouter/Static/OmniFlux         	 5134225	       304.0 ns/op	      80 B/op	       1 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3221658	      1048 ns/op	     112 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/Plain         	 1000000	      1060 ns/op	      80 B/op	       1 allocs/op
+BenchmarkNativeMiddleware/Pass          	 1000000	      1773 ns/op	     144 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 1000000	      1698 ns/op	     160 B/op	       3 allocs/op
+round: 3
+BenchmarkRouter/Static/OmniFlux         	 2181391	       989.3 ns/op	      80 B/op	       1 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 2927367	       360.7 ns/op	     112 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/Plain         	 4284722	       235.8 ns/op	      80 B/op	       1 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4665841	       280.7 ns/op	     144 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 3505270	      1385 ns/op	     160 B/op	       3 allocs/op
+round: 4
+BenchmarkRouter/Static/OmniFlux         	 1000000	      1107 ns/op	      80 B/op	       1 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 1000000	      1552 ns/op	     112 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/Plain         	 5841964	       217.0 ns/op	      80 B/op	       1 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4257070	       272.9 ns/op	     144 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 4019390	       324.5 ns/op	     160 B/op	       3 allocs/op
+round: 5
+BenchmarkRouter/Static/OmniFlux         	 5646050	       219.0 ns/op	      80 B/op	       1 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3813513	       311.6 ns/op	     112 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/Plain         	 5964849	       204.3 ns/op	      80 B/op	       1 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4769600	       251.1 ns/op	     144 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 4032806	       299.2 ns/op	     160 B/op	       3 allocs/op
+round: 6
+BenchmarkRouter/Static/OmniFlux         	 5583916	       217.4 ns/op	      80 B/op	       1 allocs/op
+BenchmarkRouter/JSON/OmniFlux           	 3916094	       309.7 ns/op	     112 B/op	       3 allocs/op
+BenchmarkNativeMiddleware/Plain         	 5976154	       199.9 ns/op	      80 B/op	       1 allocs/op
+BenchmarkNativeMiddleware/Pass          	 4727264	       252.6 ns/op	     144 B/op	       2 allocs/op
+BenchmarkNativeMiddleware/SetGet        	 3975400	       296.8 ns/op	     160 B/op	       3 allocs/op
+
+One additional run per version with CPU profiling enabled, test.benchtime=4s.
+version: base
+BenchmarkNativeMiddleware/SetGet         	15026750	       313.0 ns/op	     160 B/op	       4 allocs/op
+version: final
+BenchmarkNativeMiddleware/SetGet         	16125001	       297.9 ns/op	     160 B/op	       3 allocs/op

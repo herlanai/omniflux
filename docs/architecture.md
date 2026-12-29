@@ -30,6 +30,8 @@ flowchart TB
 
 显式选择 `fastflux.FastHTTP` 时，同一 HTTP/1.1 连接上的请求可以匹配不同类型的路由。普通原生请求在 fasthttp 回调中同步执行，标准 HTTP 处理器、中间件和协议升级等通过适配器执行。上传在路由前完整缓冲，默认上限为 1 MiB。原有底层入口 `fastflux.New(app)` 仍要求 `app.NativeOnly()` 为 true。见[新旧入口对照](../benchmarks/managed.md)和[三种服务端压测](../benchmarks/engines.md)。
 
+受管连接在逐次核对当前字节后，可复用 Host、User-Agent、Accept 和 Accept-Encoding 的独立字符串，每项最多 256 字节。请求目标、授权头、Cookie、追踪 ID 和正文不参与复用。HTTP/1.1 流水线可尝试 `srv.WriteBufferSize = 16 << 10`，相对默认 4 KiB 每个活跃写入器多占约 12 KiB。此配置只影响 fasthttp，客户端和中间代理仍需支持批量发送请求。
+
 ## 操作与发布
 
 应用先定义业务操作，再选择调用方式。一个 [Operation](../operation.go) 持有名称、工具描述、按序执行的检查函数和业务函数。操作的定义不包含路径、请求对象或 SDK 类型。定义时不会注册到任何全局表。
@@ -66,11 +68,15 @@ flowchart TB
 
 `Through` 在注册时校验中间件签名。`Compile` 将紧邻原生端点的中间件预先组合成 `func(Context) Reply`。原生链通过 `next(ctx)` 同步调用下游，返回的 `Reply` 可以在写出前修改。对 `ServeJSON` 和 `AcceptJSON`，需要返回完整响应时使用独立的 JSON 字节切片，直接写出时保留缓冲区复用。跨入标准 HTTP 层或流式处理器后，由下游负责写出，外层原生中间件只能观察状态码。
 
-当请求尚未携带追踪上下文时，纯原生路由从池中借用 `http.Request` 浅拷贝，整条同步调用链结束后清空并归还。独立的追踪上下文与 ID 不会进入池。包含标准 HTTP 中间件、`flux.HTTP`、外层 `Around` 或回退处理器的调用仍通过 `WithContext` 持有请求副本，以便兼容可能在外层返回后继续执行的处理器。
+标准引擎为请求附加追踪上下文时，纯原生路由从池中借用 `http.Request` 浅拷贝，整条同步调用链结束后清空并归还。包含标准 HTTP 中间件、`flux.HTTP`、外层 `Around` 或回退处理器的调用仍通过 `WithContext` 持有请求副本，以便兼容可能在外层返回后继续执行的处理器。FastFlux 原生路径使用传输层独占的请求对象，每次请求都创建独立的[上下文](../fastflux/context.go)。首次调用 `Done()` 时才向连接注册取消通知。处理器返回或受管连接关闭后，已保存的上下文仍能观察到取消。
+
+[`Context.Query`](../query.go) 按需查找一个键，遇到重复键取首个有效值。普通字段可以跳过，遇到可能编码键名的 `%` 或 `+` 时按原顺序解码。ARM64 用向量指令筛选候选位置，在 Go 中核对完整键。其他架构、`purego` 和竞态构建使用纯 Go 路径。长查询先检查字段总数，遵循 Go 默认的 10,000 个参数限制。自定义 `urlmaxqueryparams` 时交给 `net/url` 处理。要处理大量键或保留重复值时，直接解析一次 `Request.URL.Query()`。
 
 同一条原生链内的上下文副本共享请求级存储。首个键值直接存放在存储结构中，第二个不同的键才会分配 map。没有原生中间件的普通路由仅在调用 `Set` 时创建存储。标准 HTTP 层通过 `r.WithContext` 派生上下文时需保留父上下文。已有操作可继续使用 `Define` 和 `Check`，通过 `flux.FromContext(ctx)` 访问请求数据。
 
-[追踪 ID](../trace.go) 通过私有上下文键传递，与可写的请求级数据分开。HTTP 入口复用已有上下文中的 ID，否则依次检查 `traceparent` 版本 00 与 `X-Trace-ID`。没有有效来源时用 `crypto/rand` 为独立的 ChaCha8 随机数流提供 32 字节种子。每个流一次只由一个调用方使用，最多生成 4096 个 128 位 ID 后重新播种。追踪 ID 仅供日志关联，不用于鉴权。响应在进入处理器之前设置 `X-Trace-ID`，覆盖提前拒绝、404、405 和流式处理器。原有 `RequestID()` 只读取 `X-Request-ID`。
+[追踪 ID](../trace.go) 通过私有上下文键传递，与可写的请求级数据分开。HTTP 入口复用已有上下文中的 ID，否则依次检查 `traceparent` 版本 00 与 `X-Trace-ID`。没有有效来源时用 `crypto/rand` 为独立的 ChaCha8 随机数流提供 32 字节种子。每个流一次只由一个调用方使用，最多生成 4096 个 128 位 ID 后重新播种。每 8 个 ID 编码到一个只读字符串中，保留单个生成的 ID 最多会保留 256 字节的编码数据。追踪 ID 仅供日志关联，不用于鉴权。默认响应包含 `X-Trace-ID`，覆盖提前拒绝、404、405 和流式处理器。原有 `RequestID()` 只读取 `X-Request-ID`。
+
+外部系统已管理追踪时，可以使用 `app.WithoutHTTPTrace()` 返回的服务副本。此副本保留请求上下文，跳过路由入口的自动追踪。`Around`、`Recover`、`Observe` 和 FastFlux 的路由前错误处理仍会独立建立追踪。FastFlux 的混合模式通过 `Recover` 包装标准 HTTP 处理器。
 
 MCP 有状态会话可能跨多个 HTTP 请求。适配器把当前 HTTP 追踪 ID 放进每条 RPC 的元数据，避免复用建立会话时的 ID。stdio 和本地根调用缺少上游 ID 时自行生成，嵌套调用沿用传入的上下文。该功能只做日志关联，不采集 span。
 
@@ -81,7 +87,8 @@ MCP 有状态会话可能跨多个 HTTP 请求。适配器把当前 HTTP 追踪 
 HTTP 和智能体示例输出采用 [Omnison v0.1.4](https://github.com/herlanai/omnison/tree/v0.1.4)。MCP 封包和 schema 校验由 [Go SDK v1.9.1](https://github.com/modelcontextprotocol/go-sdk/releases/tag/v1.9.1) 负责。SDK 内部仍间接使用 Segment。单独导入 OmniFlux 的 HTTP 核心不需要 Segment。
 
 - [Context.Decode 和 AcceptJSON](../json_binding.go) 使用 omnison.UnmarshalStrict，拒绝无效 UTF-8、未知结构体字段和尾随内容。AcceptJSON 在解码前拒绝顶层 null，直接将请求体解码为输入类型。Context.Decode 仍允许 JSON null。普通字符串在请求缓冲区归还后仍然有效。自定义 UnmarshalJSON 如需保留传入字节，仍要自行复制。
-- [JSON 与 SSE](../reply.go) 使用 omnison.Marshal，生成由调用方持有的字节切片。ServeJSON 与 AcceptJSON 直接写出成功响应时使用 omnison.Append 复用临时缓冲区，编码成功后才提交响应，Write 返回后才允许复用。每个响应缓冲区带有独立的 256 字节存储，扩容后才更新复用的切片。小缓冲池复用容量不超过 64 KiB 的读写缓冲区。长对话额外共用一个非阻塞的读写缓冲池，最多闲置 32 份，每份容量不超过 256 KiB，合计最多 8 MiB。Content-Length 仅用于选择是否尝试借用大缓冲区，池空时按实际读写扩容。归还前清理已用区域。该阈值不限制请求大小，外部入口仍需 MaxBody。
+- [JSON 与 SSE](../reply.go) 使用 omnison.Marshal，生成由调用方持有的字节切片。ServeJSON 与 AcceptJSON 直接写出时使用 omnison.Append，编码成功后才提交响应。FastFlux 原生路径直接在 fasthttp 响应缓冲区编码，发送前由引擎持有。标准 HTTP 路径在 Write 返回后才清理和复用临时缓冲区。
+- 标准 HTTP 的响应缓冲区自带 256 字节存储。小缓冲池复用容量不超过 64 KiB 的读写缓冲区。长对话额外共用一个非阻塞的读写缓冲池，最多闲置 32 份，每份容量不超过 256 KiB，合计最多 8 MiB。读取请求时按 Content-Length 决定是否尝试借用大缓冲区，写出时每条路由只记录上次响应是否适合大缓冲池。池空时按实际读写扩容，归还前清理已用区域。该阈值不限制请求大小，外部入口仍需 MaxBody。
 - Omnison 原生处理常见结构体、切片和 omitzero，并为 `map[string]string` 提供专用编码路径。部分复杂类型会走库内标准库兼容路径。结构体基准的结果不一定适用于动态对象。Map 键排序和 HTML 转义由编码器处理。示例客户端使用 omnison.NewLineEncoder，每条结果追加一个换行符。
 
 ## 访问日志
@@ -127,4 +134,4 @@ HTTP 层的身份信息需要显式传入 MCP RPC 层。真实部署应在两个
 
 当前测试覆盖路由回退、并发请求隔离、过载释放、异常、健康切换、在途请求完成、SDK 会话和跨实例工具调用。跨实例测试在同一进程用两个独立 Service 模拟负载均衡切换。它不能证明节点宕机期间的可用性。
 
-生产验收建议在独立压测机固定 CPU、内存、Go 版本、认证、中间件、TLS 和输入分布，分别压测 HTTP、tools/list、tools/call 和长流。逐档增加并发，记录吞吐、P50/P95/P99、首个事件耗时、错误率、RSS 和 GC。先约定尾延迟与失败率上限，再比较满足上限的最大稳定吞吐。滚动发布、手动中断副本、慢下游和重复调用都应单独演练。100 倍目标需要明确具体场景和基线，当前数据不支持该结论。
+生产验收建议在独立压测机固定 CPU、内存、Go 版本、认证、中间件、TLS 和输入分布，分别压测 HTTP、tools/list、tools/call 和长流。逐档增加并发，记录吞吐、P50/P95/P99、首个事件耗时、错误率、RSS 和 GC。先约定尾延迟与失败率上限，再比较满足上限的最大稳定吞吐。滚动发布、手动中断副本、慢下游和重复调用都应单独演练。[处理器和网络复测](../benchmarks/dispatch.md)区分单键查询、完整路由、JSON 编解码与网络吞吐。单个场景的时间或分配倍数不能外推到整个服务。

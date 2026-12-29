@@ -37,7 +37,11 @@ type Server struct {
 	// MaxRequestBodySize applies only to fasthttp. Zero keeps its 1 MiB
 	// FastFlux default. Use flux.MaxBody for a route limit on both engines.
 	MaxRequestBodySize int
-	draining           atomic.Bool
+	// WriteBufferSize sets the fasthttp write buffer in bytes. Zero uses
+	// its default (4 KiB). Larger buffers can reduce writes for HTTP/1.1
+	// pipelines at the cost of more memory per active writer.
+	WriteBufferSize int
+	draining        atomic.Bool
 }
 
 // NewServer returns a server in Auto mode with the defaults of flux.NewServer.
@@ -85,6 +89,10 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener, handler http.Handle
 		ln.Close()
 		return errors.New("fastflux: invalid mode or body limit")
 	}
+	if s.WriteBufferSize < 0 {
+		ln.Close()
+		return errors.New("fastflux: negative write buffer size")
+	}
 	var server *fasthttp.Server
 	if s.Mode == Auto {
 		server = New(service)
@@ -94,6 +102,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener, handler http.Handle
 	if s.MaxRequestBodySize > 0 {
 		server.MaxRequestBodySize = s.MaxRequestBodySize
 	}
+	server.WriteBufferSize = s.WriteBufferSize
 	return s.serveFast(ctx, ln, server)
 }
 
@@ -112,6 +121,9 @@ type managedConn struct {
 	remote string
 	ctx    context.Context
 	cancel context.CancelFunc
+	// Only the connection's serial HTTP/1.1 reader accesses these strings.
+	// Keep no credentials, cookies, request IDs or request targets here.
+	host, agent, accept, encoding string
 }
 
 func (c *managedConn) Close() error {

@@ -3,6 +3,7 @@ package fastflux_test
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -31,12 +32,25 @@ func TestMCP(t *testing.T) {
 				base := startMode(t, mode, app)
 				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 				defer cancel()
+				// An overlapping SDK request can reuse a connection while a
+				// second dial completes. Close this test's unused connections
+				// after the session DELETE and before draining the server.
+				httpClient := &http.Client{Transport: &http.Transport{}}
+				defer httpClient.CloseIdleConnections()
 				client := mcp.NewClient(&mcp.Implementation{Name: "client", Version: "1"}, nil)
-				session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: base + "/mcp", DisableStandaloneSSE: true}, nil)
+				session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+					Endpoint:             base + "/mcp",
+					HTTPClient:           httpClient,
+					DisableStandaloneSSE: true,
+				}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				defer session.Close()
+				defer func() {
+					if err := session.Close(); err != nil {
+						t.Error(err)
+					}
+				}()
 				tools, err := session.ListTools(ctx, nil)
 				if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "echo" {
 					t.Fatal(tools, err)

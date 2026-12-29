@@ -69,6 +69,27 @@ func BenchmarkNativePost(b *testing.B) {
 	}
 }
 
+func BenchmarkNativeReply(b *testing.B) {
+	server := New(flux.Compile(flux.GET("/org/{org}/users/{id}", func(c flux.Context) flux.Reply {
+		return flux.Text(http.StatusOK, c.Path("org")+"/"+c.Path("id"))
+	})))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var c fasthttp.RequestCtx
+	c.Init2(&managedConn{ctx: ctx, remote: "127.0.0.1:8000", cancel: cancel}, nil, false)
+	c.Request.SetRequestURI("/org/red/users/42")
+	c.Request.Header.SetHost("localhost")
+	b.ReportAllocs()
+	for b.Loop() {
+		c.Response.Reset()
+		server.Handler(&c)
+	}
+	if c.Response.StatusCode() != http.StatusOK || string(c.Response.Body()) != "red/42" ||
+		string(c.Response.Header.ContentType()) != "text/plain; charset=utf-8" {
+		b.Fatal(c.Response.String())
+	}
+}
+
 // BenchmarkAgentInput isolates a large, already-buffered agent input. The
 // endpoint returns a small result so echo encoding cannot hide decode costs.
 func BenchmarkAgentInput(b *testing.B) {
@@ -98,6 +119,44 @@ func BenchmarkAgentInput(b *testing.B) {
 				if c.Response.StatusCode() != 200 || string(c.Response.Body()) != want {
 					b.Fatal(c.Response.String())
 				}
+			}
+		})
+	}
+}
+
+// BenchmarkNativeResponse includes a managed connection, common request
+// headers, a query lookup and a dynamically encoded response.
+func BenchmarkNativeResponse(b *testing.B) {
+	type result struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}
+	for _, n := range []int{16, 4096, 131072} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			text := strings.Repeat("a", n)
+			server := New(flux.Compile(flux.ServeJSON("/items/{id}", func(c flux.Context) result {
+				if c.Query("lang") != "zh" || c.Header("Accept") != "application/json" {
+					b.Fatal("missing query or header")
+				}
+				return result{c.Path("id"), text}
+			})))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var c fasthttp.RequestCtx
+			c.Init2(&managedConn{ctx: ctx, remote: "127.0.0.1:8000", cancel: cancel}, nil, false)
+			c.Request.SetRequestURI("/items/42?lang=zh&format=json")
+			c.Request.Header.SetMethod(http.MethodGet)
+			c.Request.Header.SetHost("localhost")
+			c.Request.Header.SetUserAgent("Go-http-client/1.1")
+			c.Request.Header.Set("Accept", "application/json")
+			c.Request.Header.Set("Accept-Encoding", "gzip")
+			b.ReportAllocs()
+			for b.Loop() {
+				c.Response.Reset()
+				server.Handler(&c)
+			}
+			if c.Response.StatusCode() != 200 || string(c.Response.Body()) != `{"id":"42","text":"`+text+`"}` {
+				b.Fatal("invalid JSON response")
 			}
 		})
 	}

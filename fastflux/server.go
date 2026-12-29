@@ -83,7 +83,7 @@ func (a *adapter) serve(c *fasthttp.RequestCtx) {
 	}
 
 	switch {
-	case len(h.PeekTrailerKeys()) != 0 || len(h.Peek("Upgrade")) != 0:
+	case len(h.PeekTrailerKeys()) != 0 || len(h.PeekCanonical([]byte("Upgrade"))) != 0:
 		if a.adapted == nil {
 			reject(c, http.StatusNotImplemented)
 			return
@@ -106,6 +106,7 @@ type exchange struct {
 	in                    request
 	header, requestHeader http.Header
 	response              *fasthttp.Response
+	ctx                   *requestContext
 	status                int
 }
 
@@ -116,18 +117,20 @@ func (a *adapter) serveNative(c *fasthttp.RequestCtx, target requestTarget, hand
 	}
 	x.in.Header = x.requestHeader
 	x.response = &c.Response
+	x.ctx = &requestContext{Context: connectionContext(c)}
 	defer a.release(c, x)
-
-	ctx, cancel := context.WithCancel(connectionContext(c))
-	defer cancel()
+	defer x.ctx.cancel()
+	x.in.Request = *x.in.WithContext(x.ctx)
 	x.in.init(c, target, c.PostBody())
-	x.in.Request = *x.in.WithContext(ctx)
 	handler.ServeHTTP(x, &x.in.Request)
 }
 
 func (a *adapter) release(c *fasthttp.RequestCtx, x *exchange) {
 	if v := recover(); v != nil {
-		id := x.header.Get(flux.TraceHeader)
+		id := string(x.ctx.id)
+		if id == "" {
+			id = x.header.Get(flux.TraceHeader)
+		}
 		c.Error("internal server error", http.StatusInternalServerError)
 		if id != "" {
 			c.Response.Header.Set(flux.TraceHeader, id)
@@ -151,12 +154,28 @@ func (a *adapter) release(c *fasthttp.RequestCtx, x *exchange) {
 
 func (x *exchange) NativeRequest() *http.Request { return &x.in.Request }
 
-// WriteJSON sets the type directly on the engine, avoiding a temporary
-// header slice. WriteHeader still commits the trace and any other headers.
-func (x *exchange) WriteJSON(body transport.JSON) {
-	x.WriteHeader(http.StatusOK)
-	x.response.Header.SetContentType("application/json; charset=utf-8")
-	x.response.AppendBody(body)
+func (x *exchange) StartTrace(id string) { x.ctx.id = transport.TraceID(id) }
+
+func (x *exchange) SetMediaType(value string) {
+	x.response.Header.SetContentType(value)
+}
+
+// Append to the engine's buffer, preserving a prefix from a low-level
+// wrapper. Return it to fasthttp before the endpoint finishes.
+func (x *exchange) TakeJSON() transport.JSON {
+	if x.response.IsBodyStream() {
+		// As with AppendBody, close a previous stream without reading it.
+		x.response.ResetBody()
+	}
+	return x.response.SwapBody(nil)
+}
+
+func (x *exchange) WriteJSON(status int, body transport.JSON) {
+	x.WriteHeader(status)
+	if status == http.StatusOK {
+		x.SetMediaType("application/json; charset=utf-8")
+	}
+	x.response.SwapBody(body)
 }
 
 func (x *exchange) Header() http.Header { return x.header }
@@ -170,6 +189,14 @@ func (x *exchange) WriteHeader(status int) {
 	}
 	x.status = status
 	x.response.SetStatusCode(status)
+	if x.ctx.id != "" {
+		if _, overridden := x.header[flux.TraceHeader]; !overridden {
+			x.response.Header.SetCanonical([]byte(flux.TraceHeader), []byte(x.ctx.id))
+		}
+	}
+	if len(x.header) == 0 {
+		return
+	}
 	for k, values := range x.header {
 		// fasthttp owns the framing of the fully buffered response.
 		switch http.CanonicalHeaderKey(k) {
@@ -189,7 +216,7 @@ func (x *exchange) Write(body []byte) (int, error) {
 	if x.status == http.StatusNoContent || x.status == http.StatusNotModified {
 		return 0, http.ErrBodyNotAllowed
 	}
-	// Copy before returning so OmniFlux can release the encoding buffer.
+	// Reply bodies belong to the application. Copy them before returning.
 	x.response.AppendBody(body)
 	return len(body), nil
 }

@@ -36,6 +36,7 @@ func TestSelection(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := fastflux.NewServer("")
 			s.Mode, s.MaxRequestBodySize = tc.mode, 3
+			s.WriteBufferSize = 16 << 10
 			if tc.configure {
 				s.HTTP.WriteTimeout = 5 * time.Second
 			}
@@ -261,6 +262,22 @@ func TestManagedStartup(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			ln.Close()
 			t.Fatal("startup blocked on canceled context")
+		}
+		if err := ln.Close(); !errors.Is(err, net.ErrClosed) {
+			t.Fatal("listener was not closed", err)
+		}
+	}
+}
+
+func TestNegativeWriteBufferSize(t *testing.T) {
+	for _, mode := range []fastflux.Mode{fastflux.Auto, fastflux.FastHTTP} {
+		s := fastflux.NewServer("")
+		s.Mode, s.WriteBufferSize = mode, -1
+		ln := listen(t)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if err := s.Serve(ctx, ln, flux.Compile()); err == nil {
+			t.Fatalf("mode %d accepted a negative buffer size", mode)
 		}
 		if err := ln.Close(); !errors.Is(err, net.ErrClosed) {
 			t.Fatal("listener was not closed", err)

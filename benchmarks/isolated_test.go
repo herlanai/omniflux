@@ -27,7 +27,7 @@ func TestHTTPWorker(t *testing.T) {
 		t.Skip("started by TestIsolated")
 	}
 	var h http.Handler
-	managed := name == "Flux" || name == "Auto" || name == "Mixed"
+	managed := name == "Flux" || name == "Auto" || name == "Auto16K" || name == "Mixed"
 	for _, r := range tracedRouters() {
 		if name == r.name || (name == "FastFlux" || managed) && r.name == "OmniFlux" {
 			h = r.h
@@ -63,6 +63,9 @@ func TestHTTPWorker(t *testing.T) {
 			shutdown = s.ShutdownWithContext
 		} else {
 			s := fastflux.NewServer("")
+			if name == "Auto16K" {
+				s.WriteBufferSize = 16 << 10
+			}
 			if name == "Mixed" {
 				h = h.(*flux.Service).WithFallback(http.NotFoundHandler())
 				s.Mode = fastflux.FastHTTP
@@ -167,6 +170,7 @@ func TestTransport(t *testing.T) {
 
 // TestEngines uses the public server constructors. Rotate both framework
 // and workload order. The depth-one wire client controls for client overhead.
+// A previous test binary lets both engines serve as paired controls.
 func TestEngines(t *testing.T) {
 	if os.Getenv("OMNIFLUX_ENGINES") != "1" {
 		t.Skip("set OMNIFLUX_ENGINES=1")
@@ -175,6 +179,12 @@ func TestEngines(t *testing.T) {
 		t.Fatal("unset OMNIFLUX_WIRE for the http.Client comparison")
 	}
 	names := []string{"Auto", "Flux", "Gin", "GinTrace"}
+	if os.Getenv("OMNIFLUX_BUFFER") == "1" {
+		names = append(names, "Auto16K")
+	}
+	if os.Getenv("OMNIFLUX_BASELINE") != "" {
+		names = append(names, "PreviousAuto", "PreviousFlux")
+	}
 	fmt.Println("http.Client: round,clients,framework,requests,failed,req_per_sec,p50_ms,p99_ms")
 	fmt.Println("wire: round,connections,depth,framework,requests,failed_batches,req_per_sec,batch_p50_ms,batch_p99_ms")
 	for round := 1; round <= len(names); round++ {
@@ -266,9 +276,9 @@ func withWorker(t *testing.T, round int, name string, procs int, run func(string
 	if name == "FastFlux" && os.Getenv("OMNIFLUX_FAST_BASELINE") != "" {
 		bin = os.Getenv("OMNIFLUX_FAST_BASELINE")
 	}
-	if name == "PreviousAuto" {
+	if name == "PreviousAuto" || name == "PreviousFlux" {
 		bin = os.Getenv("OMNIFLUX_BASELINE")
-		worker = "Auto"
+		worker = strings.TrimPrefix(name, "Previous")
 	}
 	if name == "Baseline" {
 		bin = os.Getenv("OMNIFLUX_BASELINE")

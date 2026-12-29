@@ -1,0 +1,169 @@
+CPU and allocation profiles for the isolated servers only.
+Go 1.27.5, Apple M2 Max, darwin/arm64, GOMAXPROCS=12 in both processes.
+Each server handled two additional 2-second runs of the ordinary
+http.Client workload in load_test.go, with 384 clients per run.
+Results collected with profiling enabled are separate from dispatch-http.txt.
+
+round,clients,framework,requests,failed,req_per_sec,p50_ms,p99_ms
+1,384,PreviousAuto,90612,0,45193,8.056,29.975
+2,384,PreviousAuto,94131,0,47016,8.167,13.979
+1,384,Auto,93575,0,46696,8.143,19.414
+2,384,Auto,93874,0,46802,8.181,15.398
+1,384,Flux,92531,0,46108,8.211,19.268
+2,384,Flux,91709,0,45740,8.205,19.813
+1,384,Gin,92575,0,46158,8.116,21.407
+2,384,Gin,91604,0,45666,8.146,22.289
+
+=== PreviousAuto ===
+
+File: bench-base.test
+Type: cpu
+Time: 2026-12-29 22:24:53 CST
+Duration: 4.22s, Total samples = 9.32s (220.95%)
+Showing nodes accounting for 9.16s, 98.28% of 9.32s total
+Dropped 67 nodes (cum <= 0.05s)
+Showing top 10 nodes out of 51
+      flat  flat%   sum%        cum   cum%
+     7.11s 76.29% 76.29%      7.11s 76.29%  syscall.rawsyscalln
+     0.78s  8.37% 84.66%      0.78s  8.37%  runtime.pthread_cond_wait
+     0.50s  5.36% 90.02%      0.50s  5.36%  runtime.kevent
+     0.41s  4.40% 94.42%      0.41s  4.40%  runtime.pthread_cond_signal
+     0.35s  3.76% 98.18%      0.35s  3.76%  runtime.usleep
+     0.01s  0.11% 98.28%      0.45s  4.83%  runtime.lock2
+         0     0% 98.28%      3.22s 34.55%  bufio.(*Reader).Peek
+         0     0% 98.28%      3.22s 34.55%  bufio.(*Reader).fill
+         0     0% 98.28%      3.87s 41.52%  bufio.(*Writer).Flush
+         0     0% 98.28%      0.07s  0.75%  github.com/herlanai/omniflux/fastflux.(*adapter).serve
+
+File: bench-base.test
+Type: alloc_space
+Time: 2026-12-29 22:24:57 CST
+Showing nodes accounting for 47.51MB, 80.03% of 59.37MB total
+Showing top 10 nodes out of 92
+      flat  flat%   sum%        cum   cum%
+      11MB 18.53% 18.53%    11.50MB 19.37%  context.withCancel (inline)
+    8.50MB 14.32% 32.85%       13MB 21.90%  github.com/herlanai/omniflux.attachTrace
+    6.50MB 10.95% 43.80%     6.50MB 10.95%  github.com/herlanai/omniflux/fastflux.(*request).init-range1
+       5MB  8.42% 52.22%    11.50MB 19.37%  github.com/herlanai/omniflux/fastflux.(*request).init
+    4.50MB  7.58% 59.80%     4.50MB  7.58%  github.com/herlanai/omniflux.newTraceID
+       4MB  6.74% 66.54%    15.50MB 26.11%  context.WithCancel
+       3MB  5.05% 71.59%       45MB 75.80%  github.com/herlanai/omniflux/fastflux.(*adapter).serve
+       2MB  3.37% 74.97%        2MB  3.37%  runtime.mallocgc
+    1.51MB  2.54% 77.50%     1.51MB  2.54%  bufio.NewReaderSize
+    1.50MB  2.53% 80.03%     1.50MB  2.53%  github.com/valyala/fasthttp.(*Server).acquireCtx
+
+=== Auto ===
+
+File: bench-final.test
+Type: cpu
+Time: 2026-12-29 22:24:57 CST
+Duration: 4.21s, Total samples = 9.22s (219.13%)
+Showing nodes accounting for 9.03s, 97.94% of 9.22s total
+Dropped 84 nodes (cum <= 0.05s)
+Showing top 10 nodes out of 50
+      flat  flat%   sum%        cum   cum%
+     6.95s 75.38% 75.38%      6.95s 75.38%  syscall.rawsyscalln
+     0.74s  8.03% 83.41%      0.74s  8.03%  runtime.pthread_cond_wait
+     0.55s  5.97% 89.37%      0.55s  5.97%  runtime.kevent
+     0.49s  5.31% 94.69%      0.49s  5.31%  runtime.pthread_cond_signal
+     0.27s  2.93% 97.61%      0.27s  2.93%  runtime.usleep
+     0.01s  0.11% 97.72%      3.64s 39.48%  internal/poll.(*FD).Write
+     0.01s  0.11% 97.83%      0.34s  3.69%  runtime.lock2
+     0.01s  0.11% 97.94%      6.97s 75.60%  syscall.syscall
+         0     0% 97.94%      3.35s 36.33%  bufio.(*Reader).Peek
+         0     0% 97.94%      3.35s 36.33%  bufio.(*Reader).fill
+
+File: bench-final.test
+Type: alloc_space
+Time: 2026-12-29 22:25:02 CST
+Showing nodes accounting for 25436.71kB, 86.12% of 29536.80kB total
+Showing top 10 nodes out of 80
+      flat  flat%   sum%        cum   cum%
+ 9216.71kB 31.20% 31.20% 16385.76kB 55.48%  github.com/herlanai/omniflux/fastflux.(*adapter).serveNative
+    4097kB 13.87% 45.07%     4097kB 13.87%  github.com/herlanai/omniflux.(*traceStream).batch
+ 2560.04kB  8.67% 53.74%  3072.05kB 10.40%  github.com/herlanai/omniflux.ServeJSON[go.shape.struct { ID string "json:\"id\"" }].func2.1
+ 2560.04kB  8.67% 62.41%  2560.04kB  8.67%  github.com/valyala/fasthttp.(*RequestHeader).parseFirstLine
+ 1542.01kB  5.22% 67.63%  1542.01kB  5.22%  bufio.NewWriterSize
+ 1538.05kB  5.21% 72.84%  1538.05kB  5.21%  runtime.mallocgc
+ 1184.27kB  4.01% 76.85%  1184.27kB  4.01%  runtime/pprof.StartCPUProfile
+    1026kB  3.47% 80.32%     1026kB  3.47%  github.com/valyala/fasthttp.(*Server).acquireCtx
+ 1024.03kB  3.47% 83.79%  1024.03kB  3.47%  syscall.anyToSockaddr
+  688.56kB  2.33% 86.12%   688.56kB  2.33%  compress/flate.(*fastGen).addBlock
+
+=== Flux ===
+
+File: bench-final.test
+Type: cpu
+Time: 2026-12-29 22:25:02 CST
+Duration: 4.21s, Total samples = 10.86s (258.15%)
+Showing nodes accounting for 10.51s, 96.78% of 10.86s total
+Dropped 178 nodes (cum <= 0.05s)
+Showing top 10 nodes out of 62
+      flat  flat%   sum%        cum   cum%
+     8.20s 75.51% 75.51%      8.20s 75.51%  syscall.rawsyscalln
+     0.82s  7.55% 83.06%      0.82s  7.55%  runtime.pthread_cond_wait
+     0.52s  4.79% 87.85%      0.52s  4.79%  runtime.usleep
+     0.49s  4.51% 92.36%      0.49s  4.51%  runtime.kevent
+     0.43s  3.96% 96.32%      0.43s  3.96%  runtime.pthread_cond_signal
+     0.02s  0.18% 96.50%      0.50s  4.60%  runtime.netpoll
+     0.01s 0.092% 96.59%      4.39s 40.42%  net.(*netFD).Write
+     0.01s 0.092% 96.69%      0.49s  4.51%  runtime.lock2
+     0.01s 0.092% 96.78%      0.21s  1.93%  runtime.runqgrab
+         0     0% 96.78%      3.60s 33.15%  bufio.(*Reader).Peek
+
+File: bench-final.test
+Type: alloc_space
+Time: 2026-12-29 22:25:06 CST
+Showing nodes accounting for 401.10MB, 94.37% of 425.02MB total
+Dropped 60 nodes (cum <= 2.13MB)
+Showing top 10 nodes out of 31
+      flat  flat%   sum%        cum   cum%
+   85.02MB 20.00% 20.00%    85.02MB 20.00%  net/textproto.readMIMEHeader
+   77.02MB 18.12% 38.13%    77.02MB 18.12%  net/http.Header.Clone
+   75.52MB 17.77% 55.90%    75.52MB 17.77%  github.com/herlanai/omniflux.attachTrace
+   53.52MB 12.59% 68.49%   165.54MB 38.95%  net/http.readRequestLimit
+   51.51MB 12.12% 80.61%   235.55MB 55.42%  net/http.(*conn).readRequest
+   18.50MB  4.35% 84.96%    18.50MB  4.35%  net/url.parse
+   15.50MB  3.65% 88.61%    16.50MB  3.88%  context.withCancel (inline)
+      12MB  2.82% 91.43%       12MB  2.82%  net.(*conn).Read
+       7MB  1.65% 93.08%        7MB  1.65%  net/textproto.(*Reader).ReadLine (inline)
+    5.50MB  1.29% 94.37%     5.50MB  1.29%  github.com/herlanai/omniflux.(*traceStream).batch
+
+=== Gin ===
+
+File: bench-final.test
+Type: cpu
+Time: 2026-12-29 22:25:06 CST
+Duration: 4.22s, Total samples = 10.09s (239.11%)
+Showing nodes accounting for 9.71s, 96.23% of 10.09s total
+Dropped 157 nodes (cum <= 0.05s)
+Showing top 10 nodes out of 56
+      flat  flat%   sum%        cum   cum%
+     7.70s 76.31% 76.31%      7.70s 76.31%  syscall.rawsyscalln
+     0.59s  5.85% 82.16%      0.59s  5.85%  runtime.usleep
+     0.56s  5.55% 87.71%      0.56s  5.55%  runtime.pthread_cond_wait
+     0.53s  5.25% 92.96%      0.53s  5.25%  runtime.kevent
+     0.32s  3.17% 96.13%      0.32s  3.17%  runtime.pthread_cond_signal
+     0.01s 0.099% 96.23%      3.39s 33.60%  bufio.(*Reader).Peek
+         0     0% 96.23%      3.39s 33.60%  bufio.(*Reader).fill
+         0     0% 96.23%      4.22s 41.82%  bufio.(*Writer).Flush
+         0     0% 96.23%      3.52s 34.89%  internal/poll.(*FD).Read
+         0     0% 96.23%      4.18s 41.43%  internal/poll.(*FD).Write
+
+File: bench-final.test
+Type: alloc_space
+Time: 2026-12-29 22:25:10 CST
+Showing nodes accounting for 398.60MB, 95.41% of 417.77MB total
+Dropped 39 nodes (cum <= 2.09MB)
+Showing top 10 nodes out of 32
+      flat  flat%   sum%        cum   cum%
+   92.02MB 22.03% 22.03%    92.02MB 22.03%  net/textproto.readMIMEHeader
+   71.52MB 17.12% 39.15%    71.52MB 17.12%  net/http.Header.Clone
+   65.02MB 15.56% 54.71%    65.02MB 15.56%  github.com/gin-gonic/gin/render.writeContentType
+   52.51MB 12.57% 67.28%   249.06MB 59.62%  net/http.(*conn).readRequest
+   51.02MB 12.21% 79.49%   174.54MB 41.78%  net/http.readRequestLimit
+      25MB  5.99% 85.48%       25MB  5.99%  net/url.parse
+   18.50MB  4.43% 89.91%       19MB  4.55%  context.withCancel (inline)
+      13MB  3.11% 93.02%       13MB  3.11%  net.(*conn).Read
+    6.50MB  1.56% 94.57%     6.50MB  1.56%  net/textproto.(*Reader).ReadLine (inline)
+    3.50MB  0.84% 95.41%     3.50MB  0.84%  net/http.(*connReader).startBackgroundRead

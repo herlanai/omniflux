@@ -3,7 +3,6 @@ package omniflux
 import (
 	"context"
 	"crypto/rand"
-	"encoding/binary"
 	"encoding/hex"
 	"log/slog"
 	randv2 "math/rand/v2"
@@ -18,18 +17,16 @@ const TraceHeader = "X-Trace-Id"
 
 const traceField = "trace_id"
 
-type traceKey struct{}
-
 // Store the immutable ID separately from mutable request values. Returning
 // the pointer from Value avoids boxing a string on every log call.
 type traceContext struct {
 	context.Context
-	id string
+	id transport.TraceID
 }
 
 func (t *traceContext) Value(key any) any {
-	if _, ok := key.(traceKey); ok {
-		return t
+	if _, ok := key.(transport.TraceKey); ok {
+		return &t.id
 	}
 	return t.Context.Value(key)
 }
@@ -38,8 +35,8 @@ func (t *traceContext) Value(key any) any {
 // an empty string outside an OmniFlux request or operation.
 func TraceID(ctx context.Context) string {
 	if ctx != nil {
-		if t, ok := ctx.Value(traceKey{}).(*traceContext); ok {
-			return t.id
+		if id, ok := ctx.Value(transport.TraceKey{}).(*transport.TraceID); ok && id != nil {
+			return string(*id)
 		}
 	}
 	return ""
@@ -65,27 +62,59 @@ func (c Context) Logger() *slog.Logger {
 type traceStream struct {
 	source randv2.ChaCha8
 	left   int
+	ids    string
 }
 
 var traceStreams = sync.Pool{New: func() any { return new(traceStream) }}
 
+// Each input byte selects both lowercase hex digits in one lookup.
+var traceHex = func() [256][2]byte {
+	var pairs [256][2]byte
+	for i := range pairs {
+		hex.Encode(pairs[i][:], []byte{byte(i)})
+	}
+	return pairs
+}()
+
 func newTraceID() string {
 	stream := traceStreams.Get().(*traceStream)
-	var raw [16]byte
-	for raw == [16]byte{} {
-		if stream.left == 0 {
-			var seed [32]byte
-			rand.Read(seed[:])
-			stream.source.Seed(seed)
-			stream.left = 4096
-		}
-		stream.left--
-		binary.LittleEndian.PutUint64(raw[:8], stream.source.Uint64())
-		binary.LittleEndian.PutUint64(raw[8:], stream.source.Uint64())
+	if stream.ids == "" {
+		stream.ids = stream.batch()
 	}
+	id := takeTraceID(&stream.ids)
 	traceStreams.Put(stream)
-	var encoded [32]byte
-	hex.Encode(encoded[:], raw[:])
+	return id
+}
+
+func takeTraceID(ids *string) string {
+	id := (*ids)[:32]
+	*ids = (*ids)[32:]
+	return id
+}
+
+// Encode a small batch into one immutable string. No request or response
+// storage is shared, and retaining an ID keeps at most 256 bytes alive.
+func (stream *traceStream) batch() string {
+	const batch = 8
+	if stream.left == 0 {
+		var seed [32]byte
+		rand.Read(seed[:])
+		stream.source.Seed(seed)
+		stream.left = 4096
+	}
+	stream.left -= batch
+	var raw [16 * batch]byte
+	stream.source.Read(raw[:])
+	for i := 0; i < len(raw); i += 16 {
+		for [16]byte(raw[i:]) == [16]byte{} {
+			stream.source.Read(raw[i : i+16])
+		}
+	}
+	var encoded [32 * batch]byte
+	for i, v := range raw {
+		pair := traceHex[v]
+		encoded[i*2], encoded[i*2+1] = pair[0], pair[1]
+	}
 	return string(encoded[:])
 }
 
@@ -106,6 +135,9 @@ func parentID(s string) string {
 }
 
 func incomingTrace(h http.Header) string {
+	if len(h) == 0 {
+		return ""
+	}
 	if parents := h["Traceparent"]; len(parents) == 1 {
 		if id := parentID(parents[0]); id != "" {
 			return id
@@ -123,6 +155,13 @@ func incomingTrace(h http.Header) string {
 	return ids[0]
 }
 
+func requestTrace(h http.Header) string {
+	if id := incomingTrace(h); id != "" {
+		return id
+	}
+	return newTraceID()
+}
+
 func withTrace(ctx context.Context, headers http.Header) context.Context {
 	id := incomingTrace(headers)
 	current := TraceID(ctx)
@@ -132,7 +171,7 @@ func withTrace(ctx context.Context, headers http.Header) context.Context {
 	if id == "" {
 		id = newTraceID()
 	}
-	return &traceContext{Context: ctx, id: id}
+	return &traceContext{Context: ctx, id: transport.TraceID(id)}
 }
 
 // Keep the response header slot separate from the immutable ID. A layer
@@ -143,54 +182,75 @@ type httpTrace struct {
 }
 
 // The outermost entry owns the ID, even if a later layer edits headers.
-// Return nil when the request already carries the right context.
-func attachTrace(w http.ResponseWriter, r *http.Request) *traceContext {
-	h := w.Header()
-	if id := TraceID(r.Context()); id != "" {
-		if prev := h[TraceHeader]; len(prev) != 1 || prev[0] != id {
-			h[TraceHeader] = []string{id}
-		}
-		return nil
-	}
-	id := incomingTrace(r.Header)
+func reuseTrace(h http.Header, ctx context.Context) bool {
+	id := TraceID(ctx)
 	if id == "" {
-		id = newTraceID()
+		return false
 	}
-	t := &httpTrace{traceContext: traceContext{Context: r.Context(), id: id}, header: [1]string{id}}
+	if prev := h[TraceHeader]; len(prev) != 1 || prev[0] != id {
+		h[TraceHeader] = []string{id}
+	}
+	return true
+}
+
+func attachTrace(h http.Header, ctx context.Context, id string) *traceContext {
+	t := &httpTrace{traceContext: traceContext{Context: ctx, id: transport.TraceID(id)}, header: [1]string{id}}
 	h[TraceHeader] = t.header[:]
 	return &t.traceContext
 }
 
 func traceRequest(w http.ResponseWriter, r *http.Request) *http.Request {
-	if t := attachTrace(w, r); t != nil {
-		return r.WithContext(t)
+	h := w.Header()
+	if reuseTrace(h, r.Context()) {
+		return r
 	}
-	return r
+	return r.WithContext(attachTrace(h, r.Context(), requestTrace(r.Header)))
 }
 
 // Only synchronous native handlers borrow the shallow request copy. HTTP
 // layers can outlive ServeHTTP (e.g. TimeoutHandler), so they get an owned
 // copy. The context and ID have independent lifetimes on both paths.
-var nativeRequests = sync.Pool{New: func() any { return new(http.Request) }}
+type nativeView struct {
+	request http.Request
+	ids     string
+}
+
+var nativeRequests = sync.Pool{New: func() any { return new(nativeView) }}
+
+// Keep only unused generated IDs across requests. A validated inbound ID
+// belongs exclusively to its caller and never enters this batch.
+func (v *nativeView) traceID(h http.Header) string {
+	if id := incomingTrace(h); id != "" {
+		return id
+	}
+	if v.ids == "" {
+		stream := traceStreams.Get().(*traceStream)
+		v.ids = stream.batch()
+		traceStreams.Put(stream)
+	}
+	return takeTraceID(&v.ids)
+}
 
 func (hit *target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r.Pattern = hit.pattern
-	t := attachTrace(w, r)
-	if t == nil {
-		hit.handler.ServeHTTP(w, r)
-		return
-	}
 	if !hit.native {
-		hit.handler.ServeHTTP(w, r.WithContext(t))
+		hit.handler.ServeHTTP(w, traceRequest(w, r))
 		return
 	}
-	// FastFlux already owns a private request for the duration of the call.
+	// FastFlux has already installed a fresh, cancellable request context.
 	if x, ok := w.(transport.Exchange); ok && x.NativeRequest() == r {
-		*r = *r.WithContext(t)
+		x.StartTrace(requestTrace(r.Header))
 		hit.handler.ServeHTTP(w, r)
 		return
 	}
-	view := nativeRequests.Get().(*http.Request)
+	h := w.Header()
+	if reuseTrace(h, r.Context()) {
+		hit.handler.ServeHTTP(w, r)
+		return
+	}
+	cached := nativeRequests.Get().(*nativeView)
+	t := attachTrace(h, r.Context(), cached.traceID(r.Header))
+	view := &cached.request
 	*view = *r.WithContext(t)
 	defer func() {
 		// ParseMultipartForm sets the form only on the shallow copy, so
@@ -199,7 +259,7 @@ func (hit *target) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_ = view.MultipartForm.RemoveAll()
 		}
 		*view = http.Request{}
-		nativeRequests.Put(view)
+		nativeRequests.Put(cached)
 	}()
 	hit.handler.ServeHTTP(w, view)
 }

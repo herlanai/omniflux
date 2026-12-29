@@ -1,0 +1,42 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkQuery/512/First/OmniFlux         	 1522666	       278.2 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/First/OmniFlux         	 1490908	       280.0 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/First/OmniFlux         	 1523497	       277.0 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/First/OmniFlux         	 1467968	       283.0 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/First/OmniFlux         	 1483964	       281.9 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/First/OmniFlux         	 1546323	       275.5 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/First/Gin              	    4923	     83836 ns/op	  100798 B/op	     529 allocs/op
+BenchmarkQuery/512/First/Gin              	    5137	     84528 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/First/Gin              	    5394	     84528 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/First/Gin              	    5151	     84889 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/First/Gin              	    4980	     83595 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/First/Gin              	    5228	     83988 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Last/OmniFlux          	  207337	      2108 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Last/OmniFlux          	  208286	      2092 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Last/OmniFlux          	  205258	      2111 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Last/OmniFlux          	  207550	      2109 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Last/OmniFlux          	  207514	      2107 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Last/OmniFlux          	  207482	      2101 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Last/Gin               	    4948	     85370 ns/op	  100798 B/op	     529 allocs/op
+BenchmarkQuery/512/Last/Gin               	    4910	     86297 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Last/Gin               	    4879	     85501 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Last/Gin               	    5102	     86112 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Last/Gin               	    5332	     85687 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Last/Gin               	    4906	     85759 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Miss/OmniFlux          	  195015	      2099 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Miss/OmniFlux          	  212595	      2062 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Miss/OmniFlux          	  205020	      2245 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Miss/OmniFlux          	  193722	      2111 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Miss/OmniFlux          	  210398	      2085 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Miss/OmniFlux          	  215089	      2087 ns/op	      80 B/op	       1 allocs/op
+BenchmarkQuery/512/Miss/Gin               	    4959	     79898 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Miss/Gin               	    5473	     81230 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Miss/Gin               	    5662	     83296 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Miss/Gin               	    5140	     85567 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Miss/Gin               	    5422	    108251 ns/op	  100797 B/op	     529 allocs/op
+BenchmarkQuery/512/Miss/Gin               	    3469	    108084 ns/op	  100797 B/op	     529 allocs/op
+PASS
+ok  	github.com/herlanai/omniflux/benchmarks	16.304s

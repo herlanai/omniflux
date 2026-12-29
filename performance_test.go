@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -46,6 +47,52 @@ func TestIndexedRoutes(t *testing.T) {
 	for _, method := range []string{"PATCH", "POST"} {
 		if w := request(app, method, "/org/red/item/2"); w.Body.String() != method+" /org/{id}/item/{key}" {
 			t.Error(w)
+		}
+	}
+}
+
+func TestManyAllowedMethods(t *testing.T) {
+	var bindings []flux.Binding
+	for _, method := range []string{"PUT", "HEAD", "POST", "PATCH", "OPTIONS", "GET", "REPORT", "COPY", "DELETE", "MOVE"} {
+		bindings = append(bindings, flux.Route(method+" /items/{id}", func(flux.Context) flux.Reply {
+			return flux.Empty(http.StatusOK)
+		}))
+	}
+	app := flux.Compile(bindings...)
+	w := request(app, "SEARCH", "/items/42")
+	const allow = "COPY, DELETE, GET, HEAD, MOVE, OPTIONS, PATCH, POST, PUT, REPORT"
+	if w.Code != http.StatusMethodNotAllowed || w.Header().Get("Allow") != allow || w.Header().Get(flux.TraceHeader) == "" {
+		t.Fatal(w.Code, w.Header())
+	}
+}
+
+func TestRoutingErrorResponse(t *testing.T) {
+	app := flux.Compile(flux.GET("/items/{id}", func(flux.Context) flux.Reply { return flux.Empty(204) }))
+	for _, method := range []string{"GET", "POST"} {
+		got, want := httptest.NewRecorder(), httptest.NewRecorder()
+		for _, w := range []*httptest.ResponseRecorder{got, want} {
+			w.Header().Set("Content-Length", "17")
+			w.Header().Set("Content-Type", "application/custom")
+			w.Header().Set("Content-Encoding", "gzip")
+		}
+		path := "/missing"
+		want.Header().Set(flux.TraceHeader, "edge")
+		if method == "POST" {
+			path = "/items/42"
+			want.Header().Set("Allow", "GET")
+			http.Error(want, "Method Not Allowed", 405)
+		} else {
+			http.NotFound(want, nil)
+		}
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set(flux.TraceHeader, "edge")
+		app.ServeHTTP(got, req)
+		if got.Code != want.Code || got.Body.String() != want.Body.String() || !reflect.DeepEqual(got.Result().Header, want.Result().Header) {
+			t.Fatalf("unexpected %s error response %d %q %v", method, got.Code, got.Body.String(), got.Header())
+		}
+		got.Header().Add("Content-Type", "second")
+		if got.Header().Get("X-Content-Type-Options") != "nosniff" || got.Header().Get(flux.TraceHeader) != "edge" {
+			t.Fatal("appending to one header changed another")
 		}
 	}
 }
@@ -135,6 +182,33 @@ func TestResultEncodingFailure(t *testing.T) {
 		app.ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(fmt.Sprintf(`{"fail":%t}`, i%2 == 0))))
 		if i%2 == 0 && (w.Code != 500 || w.Body.Len() != 0) || i%2 != 0 && (w.Code != 200 || w.Body.String() != `{"ok":true}`) {
 			t.Fatal(w)
+		}
+	}
+}
+
+func TestRejectedInputOwnership(t *testing.T) {
+	const message = "missing \"name\" <&>\n"
+	op := flux.DefineContext("validate", "Validate name", func(_ flux.Context, name string) (string, error) {
+		return "", flux.InvalidInput(message)
+	})
+	var saved []byte
+	app := flux.Compile(flux.AcceptJSON("/", op).Through(func(c flux.Context, next flux.Next) flux.Reply {
+		reply := next(c)
+		// An earlier response must never alias this one.
+		clear(saved)
+		saved = reply.Body
+		return reply
+	}))
+	validated, _ := json.Marshal(map[string]string{"error": message})
+	for _, body := range []string{"null", "null", `""`, `""`, "{", "{"} {
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(body)))
+		want := `{"error":"invalid JSON input"}`
+		if body == `""` {
+			want = string(validated)
+		}
+		if w.Code != 400 || w.Header().Get("Content-Type") != "application/json; charset=utf-8" || w.Body.String() != want {
+			t.Fatalf("input %q returned %d %q", body, w.Code, w.Body.String())
 		}
 	}
 }

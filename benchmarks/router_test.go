@@ -94,7 +94,12 @@ func BenchmarkRouter(b *testing.B) {
 		{"Multi", "/teams/red/members/42", 204},
 		{"JSON", "/json/42", 200},
 	} {
-		for _, router := range tracedRouters() {
+		// Keep both defaults and both controls. Do not use the untraced
+		// service for the ordinary HTTP or pipeline comparisons.
+		subjects := tracedRouters()
+		app := subjects[0].h.(*flux.Service)
+		subjects = append(subjects, subject{"OmniFluxNoTrace", app.WithoutHTTPTrace()})
+		for _, router := range subjects {
 			b.Run(tc.name+"/"+router.name, func(b *testing.B) {
 				req := httptest.NewRequest("GET", tc.path, nil)
 				w := &sink{header: make(http.Header)}

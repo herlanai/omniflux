@@ -78,12 +78,13 @@ func HTTPMethod(method, path string, handler http.Handler) Binding {
 	if handler == nil {
 		panic("omniflux: nil handler")
 	}
-	return bind(method, path, nil, func(_ string, fields []field) http.Handler {
+	return bind(method, path, nil, func(_ string, fields *[]field) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			for _, f := range fields {
+			for i := range *fields {
+				f := &(*fields)[i]
 				r.SetPathValue(f.name, f.read(r.URL.Path))
 			}
-			handler.ServeHTTP(w, r.WithContext(webContext(r, &fields)))
+			handler.ServeHTTP(w, r.WithContext(webContext(r, fields)))
 		})
 	})
 }
@@ -96,7 +97,7 @@ func splitPattern(pattern string) (string, string) {
 	return method, path
 }
 
-func bind(method, path string, endpoint Endpoint, build func(string, []field) http.Handler) Binding {
+func bind(method, path string, endpoint Endpoint, build handlerBuilder) Binding {
 	if method == "" || strings.ContainsAny(method, " \t\r\n") {
 		panic("omniflux: invalid method " + method)
 	}
@@ -105,18 +106,16 @@ func bind(method, path string, endpoint Endpoint, build func(string, []field) ht
 	}
 	return Binding{install: func(s *Service, prefix string, layers []step) {
 		full := prefix + path
-		fields := parseFields(full)
-		hit := &target{
-			pattern: method + " " + full,
-			handler: compileHandler(full, fields, layers, endpoint, build),
-			native:  endpoint != nil && !slices.ContainsFunc(layers, func(l step) bool { return l.http != nil }),
-		}
+		hit := new(target)
+		hit.pattern = method + " " + full
+		hit.fields = parseFields(full)
+		hit.compile(full, layers, endpoint, build)
 		routes := s.methods[method]
 		if routes == nil {
 			routes = &index{}
 			s.methods[method] = routes
 		}
-		routes.add(full, hit, fields)
+		routes.add(full, hit)
 		s.hasHTTP = s.hasHTTP || !hit.native
 	}}
 }
@@ -183,6 +182,7 @@ type Service struct {
 	methods   map[string]*index
 	fallback  http.Handler
 	hasHTTP   bool
+	skipTrace bool
 }
 
 // Compile checks patterns and builds a service. Conflicts and malformed
@@ -202,6 +202,17 @@ func (s *Service) WithFallback(h http.Handler) *Service {
 	return &clone
 }
 
+// WithoutHTTPTrace returns a service that leaves HTTP trace management to
+// its caller. The service does not inspect incoming trace headers, generate
+// IDs, or set X-Trace-Id, including on misses. Existing context values are
+// preserved. Around, Observe, Recover and non-HTTP operations still establish
+// their own traces. Compile enables HTTP tracing by default.
+func (s *Service) WithoutHTTPTrace() *Service {
+	clone := *s
+	clone.skipTrace = true
+	return &clone
+}
+
 // NativeOnly reports whether every route uses synchronous native endpoints
 // and middleware. Buffered transports cannot run arbitrary HTTP handlers.
 func (s *Service) NativeOnly() bool {
@@ -213,6 +224,9 @@ func (s *Service) NativeOnly() bool {
 // and invoke the result only for the same method and path.
 func (s *Service) NativeHandler(method, path string) http.Handler {
 	if hit := s.routesFor(method).find(path); hit != nil && hit.native {
+		if s.skipTrace {
+			return &hit.routeHandler
+		}
 		return hit
 	}
 	return nil
@@ -221,10 +235,14 @@ func (s *Service) NativeHandler(method, path string) http.Handler {
 // ServeHTTP matches the decoded URL.Path without redirects or path cleaning.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if hit := s.routesFor(r.Method).find(r.URL.Path); hit != nil {
-		hit.ServeHTTP(w, r)
+		if s.skipTrace {
+			hit.routeHandler.ServeHTTP(w, r)
+		} else {
+			hit.ServeHTTP(w, r)
+		}
 		return
 	}
-	s.miss(w, traceRequest(w, r))
+	s.miss(w, r)
 }
 
 func (s *Service) routesFor(method string) *index {
@@ -239,19 +257,47 @@ func (s *Service) routesFor(method string) *index {
 }
 
 func (s *Service) miss(w http.ResponseWriter, r *http.Request) {
-	var allowed []string
-	for method, routes := range s.methods {
-		if method != r.Method && routes.find(r.URL.Path) != nil {
-			allowed = append(allowed, method)
+	var methods [8]string
+	allowed := methods[:0]
+	if len(s.methods) > 1 || s.routesFor(r.Method) == nil {
+		for method, routes := range s.methods {
+			if method != r.Method && routes.find(r.URL.Path) != nil {
+				allowed = append(allowed, method)
+			}
 		}
 	}
-	if len(allowed) > 0 {
-		slices.Sort(allowed)
-		w.Header().Set("Allow", strings.Join(allowed, ", "))
-		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
-	} else if s.fallback != nil {
+	if len(allowed) == 0 && s.fallback != nil {
+		if !s.skipTrace {
+			r = traceRequest(w, r)
+		}
 		s.fallback.ServeHTTP(w, r)
-	} else {
-		http.NotFound(w, r)
+		return
 	}
+	// Match http.Error's headers and body. Only a fallback needs a derived
+	// request context. Keep each header independently appendable, with a
+	// single allocation for the four possible values.
+	var values struct{ media, options, trace, allow [1]string }
+	h := w.Header()
+	delete(h, "Content-Length")
+	values.media[0] = "text/plain; charset=utf-8"
+	values.options[0] = "nosniff"
+	h["Content-Type"], h["X-Content-Type-Options"] = values.media[:], values.options[:]
+	if !s.skipTrace {
+		id := TraceID(r.Context())
+		if id == "" {
+			id = requestTrace(r.Header)
+		}
+		values.trace[0] = id
+		h[TraceHeader] = values.trace[:]
+	}
+	if len(allowed) == 0 {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("404 page not found\n"))
+		return
+	}
+	slices.Sort(allowed)
+	values.allow[0] = strings.Join(allowed, ", ")
+	h["Allow"] = values.allow[:]
+	w.WriteHeader(http.StatusMethodNotAllowed)
+	_, _ = w.Write([]byte("Method Not Allowed\n"))
 }

@@ -7,9 +7,23 @@ import (
 )
 
 type target struct {
+	routeHandler
+	// Keep the captures and native endpoint in the route itself. A plain
+	// route needs neither a closure nor a separately allocated slice header.
+	endpointHandler
+	native bool
+}
+
+// A service that leaves tracing to its caller can return this handler
+// directly from NativeHandler without allocating a wrapper per lookup.
+type routeHandler struct {
 	pattern string
 	handler http.Handler
-	native  bool
+}
+
+func (h *routeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	r.Pattern = h.pattern
+	h.handler.ServeHTTP(w, r)
 }
 
 // Match without materializing captures. Only the selected endpoint pays
@@ -29,7 +43,8 @@ type branch struct {
 	end, rest *target
 }
 
-func (i *index) add(path string, t *target, fields []field) {
+func (i *index) add(path string, t *target) {
+	fields := t.fields
 	switch {
 	case len(fields) == 0:
 		if i.exact == nil {
@@ -192,9 +207,13 @@ type field struct {
 }
 
 func parseFields(path string) []field {
+	first := strings.IndexAny(path, "{}:*")
+	if first < 0 {
+		return nil
+	}
 	var fields []field
-	offset, skip := 1, 0
-	for remaining := path[1:]; remaining != ""; {
+	offset, skip := strings.LastIndexByte(path[:first], '/')+1, 0
+	for remaining := path[offset:]; remaining != ""; {
 		part, tail, more := strings.Cut(remaining, "/")
 		remaining = tail
 		if strings.ContainsAny(part, "{}") {
@@ -222,13 +241,18 @@ func parseFields(path string) []field {
 	return fields
 }
 
-func (f field) read(path string) string {
+func (f *field) read(path string) string {
 	if f.offset > len(path) {
 		return ""
 	}
 	value := path[f.offset:]
-	if f.last && !f.rest && f.skip > 0 {
-		return value[strings.LastIndexByte(value, '/')+1:]
+	if f.last {
+		if f.skip == 0 {
+			return value
+		}
+		if !f.rest {
+			return value[strings.LastIndexByte(value, '/')+1:]
+		}
 	}
 	for range f.skip {
 		_, tail, ok := strings.Cut(value, "/")

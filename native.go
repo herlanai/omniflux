@@ -41,26 +41,37 @@ func compose(layers []step, next Next) Next {
 	return next
 }
 
-func compileHandler(path string, fields []field, layers []step, endpoint Endpoint, build func(string, []field) http.Handler) http.Handler {
+type endpointHandler struct {
+	fields []field
+	chain  Endpoint
+	shared bool
+}
+
+func (h *endpointHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	c := webContext(r, &h.fields)
+	if h.shared {
+		c.initValues()
+	}
+	h.chain(c).write(w)
+}
+
+type handlerBuilder func(string, *[]field) http.Handler
+
+func (hit *target) compile(path string, layers []step, endpoint Endpoint, build handlerBuilder) {
 	// Keep the direct JSON writer when no native middleware needs a Reply.
 	var h http.Handler
 	n := len(layers)
 	if build != nil && (endpoint == nil || n == 0 || layers[n-1].http != nil) {
-		h = build(path, fields)
+		h = build(path, &hit.fields)
 	} else {
 		for n > 0 && layers[n-1].native != nil {
 			n--
 		}
-		chain := compose(layers[n:], endpoint)
-		native := n < len(layers)
-		h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			c := webContext(r, &fields)
-			if native {
-				c.initValues()
-			}
-			chain(c).write(w)
-		})
+		hit.chain = compose(layers[n:], endpoint)
+		hit.shared = n < len(layers)
+		h = &hit.endpointHandler
 	}
+	hit.native = endpoint != nil && n == 0
 	for n > 0 {
 		n--
 		if fn := layers[n].http; fn != nil {
@@ -70,10 +81,10 @@ func compileHandler(path string, fields []field, layers []step, endpoint Endpoin
 			for n > 0 && layers[n-1].native != nil {
 				n--
 			}
-			h = beforeHTTP(layers[n:end], h, &fields)
+			h = beforeHTTP(layers[n:end], h, &hit.fields)
 		}
 	}
-	return h
+	hit.handler = h
 }
 
 // Keep streaming, hijacking and flushing available across an HTTP boundary.

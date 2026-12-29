@@ -8,14 +8,25 @@ import (
 	"net/http"
 )
 
-// JSON is borrowed only until WriteJSON returns. Its named type keeps the
-// optimization private to the framework's own response writers.
+// JSON is an encoder destination owned by the exchange. Its named type
+// keeps the optimization private to the framework's own response writers.
 type JSON []byte
 
+// TraceKey retrieves a trace ID from either engine. The private package
+// type distinguishes this value from an arbitrary *string in a context.
+type TraceKey struct{}
+type TraceID string
+
 // Exchange owns one native request, including multipart cleanup at return.
+// StartTrace initializes its private request context before dispatch.
+// TakeJSON detaches the response buffer until WriteJSON takes it back.
+// A failed encoding returns the original buffer without the partial JSON.
 type Exchange interface {
 	NativeRequest() *http.Request
-	WriteJSON(JSON)
+	StartTrace(id string)
+	SetMediaType(string)
+	TakeJSON() JSON
+	WriteJSON(status int, body JSON)
 }
 
 type reader = bytes.Reader

@@ -1,0 +1,324 @@
+round: 1
+version: base
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   18884	     30368 ns/op	      3988 payload-B	     32929 req/s	   20705 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   16369	     36760 ns/op	      3988 payload-B	     27204 req/s	   42429 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3698	    162104 ns/op	    135098 payload-B	      6169 req/s	  551889 B/op	     136 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    3165	    222017 ns/op	    135098 payload-B	      4504 req/s	 1309752 B/op	     193 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   30890	     23867 ns/op	     41899 req/s	    8147 B/op	      91 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   31160	     19018 ns/op	     52581 req/s	    8019 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   28926	     22422 ns/op	     44599 req/s	   33646 B/op	     226 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   27552	     21731 ns/op	     46017 req/s	   33518 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   25585	     23293 ns/op	     42932 req/s	   60634 B/op	     356 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   25741	     23380 ns/op	     42772 req/s	   60491 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   17248	     35022 ns/op	     28553 req/s	  129016 B/op	     617 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   17599	     34020 ns/op	     29394 req/s	  128836 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     606	   1014476 ns/op	     32411 response-B/op	  822460 B/op	    1361 allocs/op
+BenchmarkAgent/JSON-12        	     584	   1023489 ns/op	     32388 response-B/op	  697528 B/op	    1336 allocs/op
+BenchmarkAgent/Summary-12     	     964	    622556 ns/op	     16236 response-B/op	  403554 B/op	    1263 allocs/op
+PASS
+round: 1
+version: final
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   16309	     33859 ns/op	      3988 payload-B	     29535 req/s	   19846 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   16256	     37862 ns/op	      3988 payload-B	     26412 req/s	   42283 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3308	    182315 ns/op	    135098 payload-B	      5485 req/s	  545226 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2395	    297650 ns/op	    135098 payload-B	      3360 req/s	 1324448 B/op	     195 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   27480	     20611 ns/op	     48518 req/s	    7687 B/op	      84 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   30333	     19786 ns/op	     50541 req/s	    8022 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   30060	     20259 ns/op	     49360 req/s	    9909 B/op	      84 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   27661	     22484 ns/op	     44476 req/s	   33524 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   29020	     21200 ns/op	     47169 req/s	   12987 B/op	      84 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   25641	     24669 ns/op	     40536 req/s	   60497 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   21260	     27022 ns/op	     37006 req/s	   27905 B/op	      86 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   16593	     34949 ns/op	     28613 req/s	  128829 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     585	   1020618 ns/op	     32411 response-B/op	  819714 B/op	    1360 allocs/op
+BenchmarkAgent/JSON-12        	     592	   1020425 ns/op	     32388 response-B/op	  696588 B/op	    1335 allocs/op
+BenchmarkAgent/Summary-12     	     928	    646993 ns/op	     16236 response-B/op	  405881 B/op	    1263 allocs/op
+PASS
+round: 2
+version: final
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   15854	     35068 ns/op	      3988 payload-B	     28516 req/s	   21237 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   15949	     39541 ns/op	      3988 payload-B	     25291 req/s	   42312 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3346	    185085 ns/op	    135098 payload-B	      5403 req/s	  550699 B/op	     136 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2980	    209027 ns/op	    135098 payload-B	      4784 req/s	 1331881 B/op	     195 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   30468	     19847 ns/op	     50386 req/s	    7679 B/op	      84 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   30432	     19924 ns/op	     50191 req/s	    8018 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   29372	     20393 ns/op	     49036 req/s	    9907 B/op	      84 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   27560	     21934 ns/op	     45592 req/s	   33520 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   30020	     20539 ns/op	     48688 req/s	   12986 B/op	      84 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   25414	     24132 ns/op	     41440 req/s	   60489 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   22659	     26605 ns/op	     37587 req/s	   27893 B/op	      86 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   16843	     36672 ns/op	     27269 req/s	  128885 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     584	   1005211 ns/op	     32411 response-B/op	  823435 B/op	    1361 allocs/op
+BenchmarkAgent/JSON-12        	     594	   1023008 ns/op	     32388 response-B/op	  701756 B/op	    1335 allocs/op
+BenchmarkAgent/Summary-12     	     967	    619014 ns/op	     16236 response-B/op	  406145 B/op	    1263 allocs/op
+PASS
+round: 2
+version: base
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   14815	     34914 ns/op	      3988 payload-B	     28642 req/s	   20942 B/op	     120 allocs/op
+BenchmarkChatDedicated/Gin-12              	   14734	     42407 ns/op	      3988 payload-B	     23581 req/s	   42439 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3344	    189412 ns/op	    135098 payload-B	      5279 req/s	  544454 B/op	     136 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2353	    224916 ns/op	    135098 payload-B	      4446 req/s	 1326065 B/op	     196 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   28363	     21493 ns/op	     46528 req/s	    8147 B/op	      91 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   29983	     19860 ns/op	     50353 req/s	    8021 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   28203	     21659 ns/op	     46169 req/s	   33645 B/op	     226 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   27608	     21785 ns/op	     45904 req/s	   33514 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   25101	     23832 ns/op	     41960 req/s	   60638 B/op	     356 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   25234	     23715 ns/op	     42168 req/s	   60492 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   17072	     35078 ns/op	     28508 req/s	  129023 B/op	     617 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   17335	     34202 ns/op	     29238 req/s	  128847 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     573	   1025355 ns/op	     32411 response-B/op	  821727 B/op	    1361 allocs/op
+BenchmarkAgent/JSON-12        	     595	   1029835 ns/op	     32388 response-B/op	  703364 B/op	    1337 allocs/op
+BenchmarkAgent/Summary-12     	     966	    620452 ns/op	     16236 response-B/op	  405157 B/op	    1264 allocs/op
+PASS
+round: 3
+version: base
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   16342	     34838 ns/op	      3988 payload-B	     28705 req/s	   21529 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   15865	     37393 ns/op	      3988 payload-B	     26743 req/s	   42120 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3244	    190856 ns/op	    135098 payload-B	      5240 req/s	  544875 B/op	     136 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2179	    311908 ns/op	    135098 payload-B	      3206 req/s	 1324990 B/op	     196 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   28927	     21196 ns/op	     47178 req/s	    8148 B/op	      91 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   29076	     21030 ns/op	     47552 req/s	    8020 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   25771	     23845 ns/op	     41938 req/s	   33654 B/op	     226 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   25660	     24722 ns/op	     40449 req/s	   33521 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   20084	     27799 ns/op	     35972 req/s	   60662 B/op	     356 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   20070	     28963 ns/op	     34526 req/s	   60530 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   13039	     44446 ns/op	     22499 req/s	  129070 B/op	     617 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   12769	     50802 ns/op	     19684 req/s	  128942 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     482	   1259736 ns/op	     32411 response-B/op	  826076 B/op	    1360 allocs/op
+BenchmarkAgent/JSON-12        	     502	   1187719 ns/op	     32388 response-B/op	  700816 B/op	    1335 allocs/op
+BenchmarkAgent/Summary-12     	     894	    674350 ns/op	     16236 response-B/op	  404657 B/op	    1263 allocs/op
+PASS
+round: 3
+version: final
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   15064	     34776 ns/op	      3988 payload-B	     28756 req/s	   20763 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   14212	     45662 ns/op	      3988 payload-B	     21900 req/s	   42574 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3208	    161373 ns/op	    135098 payload-B	      6197 req/s	  529906 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2516	    232031 ns/op	    135098 payload-B	      4310 req/s	 1314567 B/op	     194 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   28906	     21164 ns/op	     47251 req/s	    7682 B/op	      84 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   27639	     22453 ns/op	     44537 req/s	    8025 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   27928	     21472 ns/op	     46571 req/s	    9913 B/op	      84 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   26110	     23149 ns/op	     43198 req/s	   33520 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   29101	     20163 ns/op	     49597 req/s	   12987 B/op	      84 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   24045	     27321 ns/op	     36602 req/s	   60504 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   21990	     26257 ns/op	     38085 req/s	   27895 B/op	      86 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   16779	     34685 ns/op	     28831 req/s	  128844 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     584	   1023131 ns/op	     32411 response-B/op	  822825 B/op	    1361 allocs/op
+BenchmarkAgent/JSON-12        	     588	   1012878 ns/op	     32388 response-B/op	  701107 B/op	    1336 allocs/op
+BenchmarkAgent/Summary-12     	     931	    623375 ns/op	     16236 response-B/op	  403463 B/op	    1263 allocs/op
+PASS
+round: 4
+version: final
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   16568	     32721 ns/op	      3988 payload-B	     30561 req/s	   21373 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   15232	     37941 ns/op	      3988 payload-B	     26356 req/s	   42290 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3306	    175450 ns/op	    135098 payload-B	      5700 req/s	  547025 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    3018	    197686 ns/op	    135098 payload-B	      5059 req/s	 1335109 B/op	     195 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   30460	     20222 ns/op	     49452 req/s	    7681 B/op	      84 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   26876	     21165 ns/op	     47248 req/s	    8027 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   28555	     21081 ns/op	     47437 req/s	    9910 B/op	      84 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   25000	     23294 ns/op	     42930 req/s	   33524 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   27883	     21798 ns/op	     45875 req/s	   12990 B/op	      84 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   22628	     27120 ns/op	     36873 req/s	   60518 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   20953	     28297 ns/op	     35339 req/s	   27901 B/op	      86 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   13072	     46269 ns/op	     21613 req/s	  128910 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     592	   1040494 ns/op	     32411 response-B/op	  821987 B/op	    1359 allocs/op
+BenchmarkAgent/JSON-12        	     598	   1103829 ns/op	     32388 response-B/op	  697814 B/op	    1334 allocs/op
+BenchmarkAgent/Summary-12     	     732	    781401 ns/op	     16236 response-B/op	  408991 B/op	    1263 allocs/op
+PASS
+round: 4
+version: base
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   14670	     38529 ns/op	      3988 payload-B	     25955 req/s	   20859 B/op	     120 allocs/op
+BenchmarkChatDedicated/Gin-12              	   14943	     52922 ns/op	      3988 payload-B	     18896 req/s	   42486 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3134	    188202 ns/op	    135098 payload-B	      5313 req/s	  544294 B/op	     136 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2323	    215450 ns/op	    135098 payload-B	      4641 req/s	 1316823 B/op	     195 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   27650	     22281 ns/op	     44881 req/s	    8150 B/op	      91 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   27574	     22093 ns/op	     45262 req/s	    8026 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   25186	     24855 ns/op	     40234 req/s	   33656 B/op	     226 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   22551	     27044 ns/op	     36976 req/s	   33538 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   16969	     32298 ns/op	     30961 req/s	   60700 B/op	     356 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   16468	     34631 ns/op	     28876 req/s	   60570 B/op	     355 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   12022	     48077 ns/op	     20800 req/s	  129147 B/op	     617 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   14721	     36944 ns/op	     27068 req/s	  128882 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     638	    998715 ns/op	     32411 response-B/op	  821689 B/op	    1359 allocs/op
+BenchmarkAgent/JSON-12        	     602	   1056913 ns/op	     32388 response-B/op	  699380 B/op	    1336 allocs/op
+BenchmarkAgent/Summary-12     	     907	    758596 ns/op	     16236 response-B/op	  406488 B/op	    1263 allocs/op
+PASS
+round: 5
+version: base
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   15835	     39896 ns/op	      3988 payload-B	     25065 req/s	   21461 B/op	     120 allocs/op
+BenchmarkChatDedicated/Gin-12              	   13936	     45776 ns/op	      3988 payload-B	     21846 req/s	   42515 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    2947	    187221 ns/op	    135098 payload-B	      5341 req/s	  527978 B/op	     136 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2545	    207886 ns/op	    135098 payload-B	      4810 req/s	 1316590 B/op	     194 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   28978	     20191 ns/op	     49528 req/s	    8148 B/op	      91 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   31302	     20540 ns/op	     48686 req/s	    8017 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   26599	     21628 ns/op	     46237 req/s	   33654 B/op	     226 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   27502	     20452 ns/op	     48895 req/s	   33520 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   27164	     25644 ns/op	     38996 req/s	   60629 B/op	     356 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   26361	     23620 ns/op	     42337 req/s	   60500 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   16923	     33404 ns/op	     29937 req/s	  129033 B/op	     617 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   17005	     35092 ns/op	     28496 req/s	  128850 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     636	    952885 ns/op	     32411 response-B/op	  824328 B/op	    1362 allocs/op
+BenchmarkAgent/JSON-12        	     590	    961095 ns/op	     32388 response-B/op	  696673 B/op	    1335 allocs/op
+BenchmarkAgent/Summary-12     	    1033	    585840 ns/op	     16236 response-B/op	  407407 B/op	    1266 allocs/op
+PASS
+round: 5
+version: final
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   17551	     30351 ns/op	      3988 payload-B	     32947 req/s	   20758 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   17294	     34052 ns/op	      3988 payload-B	     29367 req/s	   42314 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3728	    168004 ns/op	    135098 payload-B	      5952 req/s	  551435 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    3338	    175466 ns/op	    135098 payload-B	      5699 req/s	 1343948 B/op	     195 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   33361	     18463 ns/op	     54161 req/s	    7675 B/op	      84 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   33324	     18344 ns/op	     54515 req/s	    8013 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   32073	     18579 ns/op	     53824 req/s	    9905 B/op	      84 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   30156	     20335 ns/op	     49175 req/s	   33515 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   32076	     18710 ns/op	     53448 req/s	   12984 B/op	      84 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   27806	     21718 ns/op	     46044 req/s	   60485 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   23680	     26252 ns/op	     38092 req/s	   27893 B/op	      86 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   14998	     40231 ns/op	     24857 req/s	  128918 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     505	   1020417 ns/op	     32411 response-B/op	  822483 B/op	    1360 allocs/op
+BenchmarkAgent/JSON-12        	     627	    965438 ns/op	     32388 response-B/op	  696064 B/op	    1335 allocs/op
+BenchmarkAgent/Summary-12     	    1036	    581773 ns/op	     16236 response-B/op	  402976 B/op	    1262 allocs/op
+PASS
+round: 6
+version: final
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   17889	     31274 ns/op	      3988 payload-B	     31975 req/s	   20538 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   17037	     38493 ns/op	      3988 payload-B	     25979 req/s	   42365 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3908	    167313 ns/op	    135098 payload-B	      5977 req/s	  546633 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    3200	    177140 ns/op	    135098 payload-B	      5645 req/s	 1330627 B/op	     194 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   36954	     18859 ns/op	     53024 req/s	    7671 B/op	      84 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   30512	     18819 ns/op	     53138 req/s	    8020 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   32037	     18756 ns/op	     53317 req/s	    9907 B/op	      84 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   30321	     19879 ns/op	     50304 req/s	   33517 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   30583	     20188 ns/op	     49535 req/s	   12987 B/op	      84 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   28512	     22006 ns/op	     45442 req/s	   60485 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   23749	     24994 ns/op	     40010 req/s	   27899 B/op	      86 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   17508	     34935 ns/op	     28625 req/s	  128850 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     608	    957825 ns/op	     32411 response-B/op	  827129 B/op	    1360 allocs/op
+BenchmarkAgent/JSON-12        	     645	    941756 ns/op	     32388 response-B/op	  693082 B/op	    1335 allocs/op
+BenchmarkAgent/Summary-12     	    1047	    570459 ns/op	     16236 response-B/op	  405659 B/op	    1264 allocs/op
+PASS
+round: 6
+version: base
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/benchmarks
+cpu: Apple M2 Max
+BenchmarkChatDedicated/OmniFlux-12         	   16472	     32772 ns/op	      3988 payload-B	     30514 req/s	   20864 B/op	     119 allocs/op
+BenchmarkChatDedicated/Gin-12              	   15828	     37841 ns/op	      3988 payload-B	     26426 req/s	   42580 B/op	     135 allocs/op
+BenchmarkLongChatDedicated/OmniFlux-12     	    3523	    179776 ns/op	    135098 payload-B	      5562 req/s	  549791 B/op	     136 allocs/op
+BenchmarkLongChatDedicated/Gin-12          	    2986	    192153 ns/op	    135098 payload-B	      5204 req/s	 1329634 B/op	     195 allocs/op
+BenchmarkQueryHTTP/4/OmniFlux-12           	   31232	     19405 ns/op	     51533 req/s	    8141 B/op	      91 allocs/op
+BenchmarkQueryHTTP/4/Gin-12                	   31632	     19658 ns/op	     50870 req/s	    8018 B/op	      89 allocs/op
+BenchmarkQueryHTTP/128/OmniFlux-12         	   28129	     20533 ns/op	     48701 req/s	   33645 B/op	     226 allocs/op
+BenchmarkQueryHTTP/128/Gin-12              	   29490	     20952 ns/op	     47727 req/s	   33510 B/op	     224 allocs/op
+BenchmarkQueryHTTP/256/OmniFlux-12         	   25341	     26980 ns/op	     37064 req/s	   60647 B/op	     356 allocs/op
+BenchmarkQueryHTTP/256/Gin-12              	   26132	     21889 ns/op	     45685 req/s	   60492 B/op	     354 allocs/op
+BenchmarkQueryHTTP/512/OmniFlux-12         	   19034	     31284 ns/op	     31966 req/s	  129039 B/op	     617 allocs/op
+BenchmarkQueryHTTP/512/Gin-12              	   19525	     30760 ns/op	     32510 req/s	  128835 B/op	     615 allocs/op
+PASS
+goos: darwin
+goarch: arm64
+pkg: github.com/herlanai/omniflux/mcpflux
+cpu: Apple M2 Max
+BenchmarkAgent/SSE-12         	     638	    961082 ns/op	     32411 response-B/op	  826017 B/op	    1361 allocs/op
+BenchmarkAgent/JSON-12        	     612	    983476 ns/op	     32388 response-B/op	  699829 B/op	    1337 allocs/op
+BenchmarkAgent/Summary-12     	    1050	    578855 ns/op	     16236 response-B/op	  404225 B/op	    1264 allocs/op
+PASS

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/herlanai/omniflux/internal/transport"
 	"github.com/herlanai/omnison"
 )
 
@@ -24,7 +25,13 @@ type Reply struct {
 
 func (r Reply) write(w http.ResponseWriter) {
 	if r.MediaType != "" {
-		w.Header()["Content-Type"] = []string{r.MediaType}
+		// A custom Header can override or remove Content-Type. Keep that
+		// case on the ordinary header path on both transports.
+		if x, ok := w.(transport.Exchange); ok && len(r.Header) == 0 {
+			x.SetMediaType(r.MediaType)
+		} else {
+			w.Header()["Content-Type"] = []string{r.MediaType}
+		}
 	}
 	if r.Header != nil {
 		for key, values := range r.Header {
@@ -108,7 +115,7 @@ func Files(prefix string, files fs.FS) Binding {
 	if files == nil {
 		panic("omniflux: nil filesystem")
 	}
-	build := func(path string, _ []field) http.Handler {
+	build := func(path string, _ *[]field) http.Handler {
 		if strings.ContainsAny(strings.TrimSuffix(path, "/{file...}"), "{}") {
 			panic("omniflux: files need a fixed prefix")
 		}

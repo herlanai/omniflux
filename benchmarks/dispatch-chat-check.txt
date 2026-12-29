@@ -1,0 +1,49 @@
+Go 1.27.5 darwin/arm64, Apple M2 Max
+BenchmarkChatHandler before adding BenchmarkQueryHTTP
+-test.cpu 1 -test.benchmem -test.benchtime=350ms, alternating old/new binary order
+
+version: base
+BenchmarkChatHandler/OmniFlux         	  103512	      4424 ns/op	    1856 B/op	      10 allocs/op
+BenchmarkChatHandler/Gin              	   16624	     24537 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	  102976	      4128 ns/op	    1856 B/op	      10 allocs/op
+BenchmarkChatHandler/Gin              	   17900	     23570 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	  102392	      4173 ns/op	    1856 B/op	      10 allocs/op
+BenchmarkChatHandler/Gin              	   17527	     23891 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	  107868	      4124 ns/op	    1856 B/op	      10 allocs/op
+BenchmarkChatHandler/Gin              	   17468	     23977 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	  106454	      4069 ns/op	    1856 B/op	      10 allocs/op
+BenchmarkChatHandler/Gin              	   18073	     23425 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	  100474	      4106 ns/op	    1856 B/op	      10 allocs/op
+BenchmarkChatHandler/Gin              	   17715	     23685 ns/op	   15019 B/op	      25 allocs/op
+version: final
+BenchmarkChatHandler/OmniFlux         	   63778	      6594 ns/op	    1856 B/op	       9 allocs/op
+BenchmarkChatHandler/Gin              	   17536	     23795 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	   63589	      6591 ns/op	    1856 B/op	       9 allocs/op
+BenchmarkChatHandler/Gin              	   17588	     23775 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	   63328	      6578 ns/op	    1856 B/op	       9 allocs/op
+BenchmarkChatHandler/Gin              	   17590	     24150 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	   63504	      6663 ns/op	    1856 B/op	       9 allocs/op
+BenchmarkChatHandler/Gin              	   17499	     23797 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	   63438	      6626 ns/op	    1856 B/op	       9 allocs/op
+BenchmarkChatHandler/Gin              	   17745	     23963 ns/op	   15019 B/op	      25 allocs/op
+BenchmarkChatHandler/OmniFlux         	   63436	      6507 ns/op	    1856 B/op	       9 allocs/op
+BenchmarkChatHandler/Gin              	   17241	     24717 ns/op	   15019 B/op	      25 allocs/op
+
+Separate CPU profiles of the handler without network I/O
+-test.cpu 1 -test.benchtime=3s -test.bench ^BenchmarkChatHandler$/^OmniFlux$
+Profile runs (iterations, ns/op, B/op, allocs/op):
+d43a9bb before loopback test                         887878 4011 1856 10
+working tree before loopback test                    559828 6369 1856  9
+working tree after adding loopback test              890047 4012 1856  9
+d43a9bb after adding loopback test                   890085 4010 1856 10
+
+Only the reflect.Value.Field line from each CPU profile is shown.
+      flat  flat%   sum%        cum   cum%
+d43a9bb
+     0.06s  1.85% 76.85%      0.09s  2.78%  reflect.Value.Field
+working tree before the loopback query test
+     0.86s 26.06% 32.42%      0.96s 29.09%  reflect.Value.Field
+same framework after adding the loopback query test
+     0.14s  4.22% 70.18%      0.17s  5.12%  reflect.Value.Field
+d43a9bb with the loopback query test
+     0.13s  3.86% 62.61%      0.17s  5.04%  reflect.Value.Field

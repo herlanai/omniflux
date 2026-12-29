@@ -3,6 +3,7 @@ package fastflux_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -166,7 +167,10 @@ func TestNativeTarget(t *testing.T) {
 	server := fastflux.New(app)
 	var c fasthttp.RequestCtx
 	c.Init(&fasthttp.Request{}, nil, nil)
-	for _, target := range []string{"/hello-._~123", "/x//.././z", "/x/a%2Fb?q=ok", "/中文", "/a?", "/b", "/#x", "/bad%xx"} {
+	for _, target := range []string{
+		"/hello-._~123", "/x//.././z", "/x/a%2Fb?q=ok", "/中文", "/a?", "/b", "/#x", "/bad%xx",
+		"/x?q=hello%20there&y=%", "/x?y?z?", "//x?q=ok", "/x?q=#frag", "/x?bad\x7f", "/x?bad\x01", "/end",
+	} {
 		c.Response.Reset()
 		c.Request.SetRequestURI(target)
 		server.Handler(&c)
@@ -180,6 +184,125 @@ func TestNativeTarget(t *testing.T) {
 		want := fmt.Sprintf("%q|%q|%q|%t", u.Path, u.RawPath, u.RawQuery, u.ForceQuery)
 		if string(c.Response.Body()) != want {
 			t.Errorf("%s got %s want %s", target, c.Response.Body(), want)
+		}
+	}
+}
+
+func TestNativeResponseOwnership(t *testing.T) {
+	type result struct {
+		Text string `json:"text"`
+		N    int    `json:"n"`
+	}
+	long := strings.Repeat("<&云>", 32768)
+	var held context.Context
+	app := flux.Compile(flux.ServeJSON("/{id}", func(c flux.Context) any {
+		switch c.Path("id") {
+		case "big":
+			held = c.Request.Context()
+			return result{long, 42}
+		case "fail":
+			return map[string]any{"a": "private", "z": make(chan int)}
+		default:
+			return result{c.Path("id"), 7}
+		}
+	}))
+	server := fastflux.New(app)
+	var a, b fasthttp.RequestCtx
+	a.Init(&fasthttp.Request{}, nil, nil)
+	b.Init(&fasthttp.Request{}, nil, nil)
+	a.Request.SetRequestURI("/big")
+	a.Request.Header.Set(flux.TraceHeader, "first")
+	server.Handler(&a)
+	want, _ := json.Marshal(result{long, 42})
+	for range 8 {
+		for _, path := range []string{"/ok", "/fail", "/next"} {
+			b.Response.Reset()
+			b.Request.SetRequestURI(path)
+			server.Handler(&b)
+			if path == "/fail" {
+				if b.Response.StatusCode() != 500 || len(b.Response.Body()) != 0 {
+					t.Fatal("exposed failed encoding")
+				}
+			} else if b.Response.StatusCode() != 200 || string(b.Response.Body()) != `{"text":"`+path[1:]+`","n":7}` {
+				t.Fatal("unexpected response", b.Response.String())
+			}
+			if len(b.Response.Header.Peek(flux.TraceHeader)) != 32 {
+				t.Fatal("missing or stale trace")
+			}
+		}
+	}
+	if !bytes.Equal(a.Response.Body(), want) || string(a.Response.Header.Peek(flux.TraceHeader)) != "first" ||
+		held.Err() != context.Canceled || flux.TraceID(held) != "first" {
+		t.Fatal("an earlier response or its trace was changed by exchange reuse")
+	}
+	for _, path := range []string{"/ok", "/fail"} {
+		b.Response.Reset()
+		b.Response.SetBodyString("prefix:")
+		b.Request.SetRequestURI(path)
+		server.Handler(&b)
+		want := "prefix:"
+		if path == "/ok" {
+			want += `{"text":"ok","n":7}`
+		}
+		if string(b.Response.Body()) != want {
+			t.Fatalf("wrapper prefix lost for %v, got %q", path, b.Response.Body())
+		}
+	}
+}
+
+func TestNativeWithoutHTTPTrace(t *testing.T) {
+	var saved context.Context
+	app := flux.Compile(flux.GET("/", func(c flux.Context) flux.Reply {
+		saved = c.Request.Context()
+		return flux.Text(200, c.TraceID())
+	}))
+	var c fasthttp.RequestCtx
+	c.Init(&fasthttp.Request{}, nil, nil)
+	c.Request.Header.Set(flux.TraceHeader, "edge")
+	c.Request.SetRequestURI("/")
+	for _, s := range []*flux.Service{app, app.WithoutHTTPTrace(), app} {
+		c.Response.Reset()
+		fastflux.New(s).Handler(&c)
+		want := ""
+		if s == app {
+			want = "edge"
+		}
+		if c.Response.StatusCode() != 200 || string(c.Response.Body()) != want ||
+			string(c.Response.Header.Peek(flux.TraceHeader)) != want || saved.Err() != context.Canceled {
+			t.Fatal(c.Response.String())
+		}
+	}
+}
+
+func TestNativeReplyHeaders(t *testing.T) {
+	app := flux.Compile(flux.GET("/{id}", func(c flux.Context) flux.Reply {
+		r := flux.Text(201, c.Path("id"))
+		if c.Path("id") == "custom" {
+			r.Header = http.Header{
+				"Content-Type":   {"application/custom"},
+				flux.TraceHeader: {"outgoing"},
+				"X-Other":        {"one", "two"},
+			}
+		}
+		return r
+	}))
+	server := fastflux.New(app)
+	var c fasthttp.RequestCtx
+	c.Init(&fasthttp.Request{}, nil, nil)
+	c.Request.Header.Set(flux.TraceHeader, "incoming")
+	for _, id := range []string{"plain", "custom", "next"} {
+		c.Response.Reset()
+		c.Request.SetRequestURI("/" + id)
+		server.Handler(&c)
+		mediaType, trace, other := "text/plain; charset=utf-8", "incoming", ""
+		if id == "custom" {
+			mediaType, trace, other = "application/custom", "outgoing", "one,two"
+		}
+		h := &c.Response.Header
+		if c.Response.StatusCode() != 201 || string(c.Response.Body()) != id ||
+			string(h.ContentType()) != mediaType || string(bytes.Join(h.PeekAll(flux.TraceHeader), []byte(","))) != trace ||
+			string(bytes.Join(h.PeekAll("X-Other"), []byte(","))) != other {
+			t.Fatal(c.Response.String())
 		}
 	}
 }

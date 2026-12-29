@@ -139,11 +139,13 @@ func greet(ctx flux.Context, in input) (output, error) {
 
 `Transport()` 区分 `flux.Web`、`flux.MCP` 和 `flux.Local`。HTTP 路由可以读取 `Pattern()`、`Path()`、`Query()` 和 `Request`。MCP 工具可以读取 SDK 提供的请求头。没有 HTTP 请求时 `Request` 为 nil。请求 ID 来自传入的 X-Request-ID，未提供时返回空字符串，不用于鉴权。
 
+只取一个查询参数时用 `ctx.Query("page")`。它与 `ctx.Request.URL.Query().Get("page")` 一样，返回首个有效值，包括空字符串。需要读取很多键或同名键的所有值时，用 `values := ctx.Request.URL.Query()` 一次解析后复用。
+
 `ctx.Request`、URL 指针和请求体仅在处理器执行期间有效。原生路由可能在处理器返回后复用请求对象。后台任务请提前提取 `ctx.TraceID()` 等所需字段。若需独立保存请求头或 URL，可在返回前调用 `ctx.Request.Clone(ctx.Context)`，克隆后的请求仍共享原请求体。
 
 ## 默认链路追踪 ID
 
-无需注册追踪中间件。OmniFlux 在进入业务代码前确定 `trace_id`，并在 HTTP 响应头 `X-Trace-ID` 中返回。拿到这个 ID 就能关联业务日志、异常日志和访问日志。
+默认无需注册追踪中间件。OmniFlux 在进入业务代码前确定 `trace_id`，并在 HTTP 响应头 `X-Trace-ID` 中返回。拿到这个 ID 就能关联业务日志、异常日志和访问日志。
 
 ```go
 func order(ctx flux.Context) flux.Reply {
@@ -155,6 +157,8 @@ func order(ctx flux.Context) flux.Reply {
 - HTTP 入口优先读取有效的 [W3C traceparent](https://www.w3.org/TR/trace-context/#traceparent-header) 版本 `00`，再读取单个 `X-Trace-ID`。后者允许 1 至 64 位 ASCII 字母、数字、点、下划线和短横线，拒绝 32 位全零值。没有可用值时自动生成 32 位小写十六进制 ID。外部传入的 ID 只用于关联日志，不参与认证。
 - 原生中间件和业务函数使用 `ctx.TraceID()`，也可读取只读的 `ctx.Get("trace_id")`。标准 Go 上下文使用 `flux.TraceID(ctx)`。将上下文传给嵌套操作时沿用同一个 ID。MCP 工具和独立本地调用也会获得 ID。
 - 向受信任的下游 HTTP 服务传递 ID 时，显式设置 `req.Header.Set(flux.TraceHeader, ctx.TraceID())`。框架不会修改全局 HTTP 客户端。需要完整的 span 和采样信息时可继续使用专门的追踪 SDK。
+
+如果其他层已负责追踪，`app.WithoutHTTPTrace()` 会返回一个服务副本，跳过服务入口的追踪头检查、ID 生成和响应追踪头写入，包括 404 和 405。原服务保持默认行为。已有上下文值仍会传递。`Around`、`Observe`、`Recover`、FastFlux 路由前的错误处理、本地调用和 MCP 仍可独立建立追踪。上下文没有追踪信息时，`ctx.TraceID()` 返回空字符串。
 
 运行上面的 hello 示例后，可用以下命令查看响应头，并在服务端查找 `trace_id` 为 `demo-42` 的日志。
 
@@ -266,6 +270,12 @@ handler := flux.Around(app, fluxlog.Access(logger, "/livez", "/readyz"), flux.Re
 每条访问日志包含耗时、状态、响应体字节数和路由模板。查询串、请求体和路径参数默认不记录。可使用 [Buffer 批量输出与自定义观察器](docs/architecture.md#访问日志)。
 
 ## 性能与限制
+
+[处理器与网络报告](benchmarks/dispatch.md)记录了 Apple M2 Max 上的六轮处理器测试和七轮分进程 HTTP/1.1 测试。28 组直接对照中，4 组达到 100 倍，均为从长查询串中只读取一个键。使用 ARM64 向量搜索，在 512 个普通查询参数中查首项、末项和缺失键时，Gin 与 OmniFlux 的耗时中位数之比分别为 281.44×、108.52× 和 113.67×。启用 OmniFlux 默认追踪时，返回 204 的静态和参数路由仍是裸 Gin 更快。
+
+通过 TCP 访问标准 HTTP 端点，读取 512 个参数的末项并返回 JSON，OmniFlux 吞吐为 Gin 的 1.35×。访问小 JSON 路由时，384 个普通长连接下 FastFlux Auto 吞吐为 Gin 的 0.98×，6 条连接使用深度 64 的流水线时为 9.78×。吞吐结果取决于请求内容、客户端与并发方式。
+
+### 早期实测
 
 [新旧版本、Gin、chi 与 HttpRouter 六轮对照](benchmarks/agent-api.md)包含普通 HTTP、流水线、128 KiB 输入和官方 MCP 客户端实测。普通 384 并发下 FastFlux Auto 与 Gin 吞吐接近。支持结构化结果的客户端在本组 64 条检索结果中启用 JSON 响应与摘要后，响应体从 32,411 字节降到 16,237 字节。
 

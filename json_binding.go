@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/herlanai/omniflux/internal/transport"
 	"github.com/herlanai/omnison"
@@ -23,15 +24,13 @@ const (
 // on a large Content-Length or wait for a free buffer.
 var largeScratch = make(chan []byte, 32)
 
-func takeLargeScratch(size int64) []byte {
-	if size > maxScratch-bytes.MinRead && size <= maxLargeScratch {
-		select {
-		case b := <-largeScratch:
-			return b
-		default:
-		}
+func takeLargeScratch() []byte {
+	select {
+	case b := <-largeScratch:
+		return b
+	default:
+		return nil
 	}
-	return nil
 }
 
 func putLargeScratch(b []byte) {
@@ -72,8 +71,10 @@ func decodeJSON(r *http.Request, dst any, rejectNull bool) error {
 		return decodeBytes(transport.Take(b), dst, rejectNull)
 	}
 	buf := requestBuffers.Get().(*bytes.Buffer)
-	if large := takeLargeScratch(r.ContentLength); large != nil {
-		*buf = *bytes.NewBuffer(large)
+	if r.ContentLength > maxScratch-bytes.MinRead && r.ContentLength <= maxLargeScratch {
+		if large := takeLargeScratch(); large != nil {
+			*buf = *bytes.NewBuffer(large)
+		}
 	}
 	defer func() {
 		if buf.Cap() <= maxScratch {
@@ -105,13 +106,33 @@ func decodeBytes(data []byte, dst any, rejectNull bool) error {
 	return omnison.UnmarshalStrict(data, dst)
 }
 
+// Remember one bit per route, never a response or a caller-supplied size.
+// Large GET responses have no request Content-Length to guide reuse.
+type jsonWriter struct {
+	large atomic.Bool
+}
+
 // A typed operation owns its response through Write. Public Reply bodies
 // remain caller-owned and never borrow this buffer.
-func writeResult(w http.ResponseWriter, v any, sizeHint int64) {
+func (p *jsonWriter) writeResult(w http.ResponseWriter, v any) {
+	if x, ok := w.(transport.Exchange); ok {
+		dst := x.TakeJSON()
+		body, err := omnison.Append(dst, v)
+		if err != nil {
+			clear(dst[len(dst):cap(dst)])
+			x.WriteJSON(http.StatusInternalServerError, dst)
+		} else {
+			x.WriteJSON(http.StatusOK, body)
+		}
+		return
+	}
 	slot := responseBuffers.Get().(*responseBuffer)
 	dst := slot.data
-	if large := takeLargeScratch(sizeHint); large != nil {
-		dst = large
+	large := p.large.Load()
+	if large {
+		if buf := takeLargeScratch(); buf != nil {
+			dst = buf
+		}
 	}
 	body, err := omnison.Append(dst, v)
 	if err != nil {
@@ -120,13 +141,12 @@ func writeResult(w http.ResponseWriter, v any, sizeHint int64) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	if x, ok := w.(transport.Exchange); ok {
-		x.WriteJSON(body)
-	} else {
-		w.Header()["Content-Type"] = []string{"application/json; charset=utf-8"}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(body)
+	if reuse := len(body) > maxScratch && cap(body) <= maxLargeScratch; reuse != large {
+		p.large.Store(reuse)
 	}
+	w.Header()["Content-Type"] = []string{"application/json; charset=utf-8"}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 	slot.release(body)
 }
 
@@ -159,9 +179,10 @@ func ServeJSON[T any](pattern string, endpoint func(Context) T) Binding {
 		method, path = splitPattern(pattern)
 	}
 	reply := func(c Context) Reply { return JSON(http.StatusOK, endpoint(c)) }
-	return bind(method, path, reply, func(_ string, fields []field) http.Handler {
+	return bind(method, path, reply, func(_ string, fields *[]field) http.Handler {
+		var writer jsonWriter
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeResult(w, endpoint(webContext(r, &fields)), r.ContentLength)
+			writer.writeResult(w, endpoint(webContext(r, fields)))
 		})
 	})
 }
@@ -179,14 +200,15 @@ func AcceptJSON[In, Out any](path string, op Operation[In, Out]) Binding {
 		}
 		return JSON(http.StatusOK, out)
 	}
-	return bind(http.MethodPost, path, reply, func(_ string, fields []field) http.Handler {
+	return bind(http.MethodPost, path, reply, func(_ string, fields *[]field) http.Handler {
+		var writer jsonWriter
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			out, failure := op.accept(webContext(r, &fields))
+			out, failure := op.accept(webContext(r, fields))
 			if failure.Status != 0 {
 				failure.write(w)
 				return
 			}
-			writeResult(w, out, r.ContentLength)
+			writer.writeResult(w, out)
 		})
 	})
 }
@@ -201,7 +223,8 @@ func (op Operation[In, Out]) accept(in Context) (Out, Reply) {
 		if errors.As(err, &tooLarge) {
 			return zero, Empty(http.StatusRequestEntityTooLarge)
 		}
-		return zero, JSON(http.StatusBadRequest, map[string]string{"error": "invalid JSON input"})
+		// Each Reply must own its bytes, including when middleware edits it.
+		return zero, Bytes(http.StatusBadRequest, "application/json; charset=utf-8", []byte(`{"error":"invalid JSON input"}`))
 	}
 	out, err := op.invoke(in, value)
 	if err == nil {
@@ -216,5 +239,7 @@ func (op Operation[In, Out]) accept(in Context) (Out, Reply) {
 	case internalError:
 		status = http.StatusInternalServerError
 	}
-	return out, JSON(status, map[string]string{"error": err.Error()})
+	return out, JSON(status, struct {
+		Error string `json:"error"`
+	}{err.Error()})
 }

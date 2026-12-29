@@ -142,11 +142,13 @@ func greet(ctx flux.Context, in input) (output, error) {
 
 `ctx.Transport()` returns `flux.Web`, `flux.MCP`, or `flux.Local`. HTTP handlers can access `Pattern()`, `Path()`, `Query()`, and `Request`. MCP tools can read headers forwarded by the SDK. When no HTTP request is available, `Request` is nil. `RequestID()` reads the incoming `X-Request-ID` and returns an empty string if it is absent. Never use it for authentication.
 
+Use `ctx.Query("page")` for a single lookup. It returns the first valid value, including an empty value, just like `ctx.Request.URL.Query().Get("page")`. If you need many keys or all values for repeated keys, parse `values := ctx.Request.URL.Query()` once and reuse it.
+
 Use `ctx.Request`, its URL, and its body only while the handler runs. Native routes may reuse the request after the handler returns. For background work, copy the fields you need, such as `ctx.TraceID()`. If you need independent headers or a URL, use `ctx.Request.Clone(ctx.Context)` before returning. The clone still shares the body.
 
 ## Trace IDs
 
-OmniFlux assigns a `trace_id` before your code runs and returns it in the `X-Trace-ID` response header. Use it to correlate application logs, errors, and access logs. No tracing middleware is required.
+By default, OmniFlux assigns a `trace_id` before your code runs and returns it in the `X-Trace-ID` response header. Use it to correlate application logs, errors, and access logs. No tracing middleware is required.
 
 ```go
 func order(ctx flux.Context) flux.Reply {
@@ -158,6 +160,8 @@ func order(ctx flux.Context) flux.Reply {
 - **Incoming requests.** OmniFlux first checks for a valid [W3C traceparent](https://www.w3.org/TR/trace-context/#traceparent-header) version `00`, then for a single `X-Trace-ID` header. The latter accepts 1–64 ASCII letters, digits, periods, underscores, or hyphens. A string of 32 zeros is invalid. If neither source provides a valid ID, OmniFlux generates a 32-character lowercase hexadecimal ID. Treat incoming IDs as untrusted correlation data.
 - **Within the application.** Use `ctx.TraceID()` or the read-only `ctx.Get("trace_id")` in native code. For a standard Go context, use `flux.TraceID(ctx)`. Nested calls inherit the ID when you pass the context along. MCP tools and standalone local operations also receive IDs.
 - **Outgoing requests.** To forward the ID to a trusted HTTP service, call `req.Header.Set(flux.TraceHeader, ctx.TraceID())`. OmniFlux leaves the global HTTP client unchanged. Use a tracing SDK if you need spans or sampling.
+
+If another layer manages tracing, `app.WithoutHTTPTrace()` returns a copy that skips header inspection, ID generation and response trace headers at the service boundary, including 404 and 405 responses. The original service keeps its defaults. Existing context values still propagate. `Around`, `Observe`, `Recover`, FastFlux errors before routing, local calls and MCP can still establish traces independently. Without a trace in the context, `ctx.TraceID()` returns an empty string.
 
 With the example server running, inspect the response headers and look for `demo-42` in the server logs.
 
@@ -279,6 +283,12 @@ Both `fluxlog.Access` and `flux.AccessLog` include `trace_id`. Calling `ctx.Logg
 Access logs include the duration, status code, response body size in bytes, and matched route template. They omit query strings, request bodies, and path parameter values by default. See [buffered logging and custom observers (Chinese)](docs/architecture.md#访问日志).
 
 ## Performance and limitations
+
+The [handler and network report](benchmarks/dispatch.md) covers six handler runs and seven rounds of isolated HTTP/1.1 tests on an Apple M2 Max. Four of 28 comparisons reached a 100× speedup. All four read one key from a long query string. With 512 plain parameters, Gin's median time divided by OmniFlux's was 281.44× for the first key, 108.52× for the last and 113.67× for a missing key. These results include the ARM64 scanner. With default tracing, OmniFlux took longer than bare Gin on static and parameterized routes returning 204.
+
+Over TCP, a standard HTTP endpoint that returned the last of 512 values as JSON delivered 1.35× Gin's throughput. On a small JSON route with 384 ordinary clients, FastFlux Auto delivered 0.98× Gin's throughput. With six connections and a pipeline depth of 64, the ratio was 9.78×. These results depend on the workload and client.
+
+### Earlier measurements
 
 The [six-round comparison with Gin, chi and HttpRouter](benchmarks/agent-api.md) covers HTTP, pipelining, 128 KiB inputs and the official MCP client. At 384 ordinary HTTP clients, FastFlux Auto and Gin had similar throughput. For the 64-document tool result, opting into JSON and a summary reduced the response body from 32,411 to 16,237 bytes.
 
